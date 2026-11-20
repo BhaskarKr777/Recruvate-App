@@ -269,6 +269,16 @@ This file explains in **simple words**:
 
 ---
 
+## 23. Netlify Drag-and-Drop (`public/_redirects`)
+* **What was the problem?**
+  When you drag and drop the `dist` folder into Netlify, refreshing any page or opening direct routes like `/employer/dashboard` causes a "Page Not Found" (404) error because Netlify is looking for physical HTML files instead of routing through React.
+* **How it was fixed:**
+  Created `public/_redirects` containing `/* /index.html 200`. When Vite builds, it copies this file directly into the `dist` folder.
+* **What it does now:**
+  You can drag and drop the `dist` folder onto Netlify, and every page, route, and refresh works with zero errors.
+
+---
+
 ## Summary of Commands to Run
 
 To run the app right now:
