@@ -259,6 +259,16 @@ This file explains in **simple words**:
 
 ---
 
+## 22. Hosting on Vercel (`vercel.json`)
+* **What was the problem?**
+  When hosting a React single-page app (SPA) with React Router on Vercel, reloading a page like `/employer/dashboard` or `/login` causes a 404 error if Vercel doesn't know to redirect all requests to `index.html`.
+* **How it was fixed:**
+  Created `vercel.json` with a rewrite rule that points all routes (`/(.*)`) back to `/`.
+* **What it does now:**
+  When hosted on Vercel, all pages, direct links, and browser refreshes work smoothly without 404 errors.
+
+---
+
 ## Summary of Commands to Run
 
 To run the app right now:
