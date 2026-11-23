@@ -134,6 +134,7 @@ const INITIAL_APPLICATIONS = [
     video_duration: 68,
     video_quality: "Clear · Good pace",
     resume_name: "Pooja_Varma_CV_2026.pdf",
+    resume_url: "/resumes/Pooja_Varma_CV_2026.pdf",
     skills: ["Tech Hiring", "ATS", "Executive Search", "LinkedIn Recruiter"],
     notes: "5+ years scaling tech teams in Bangalore and Mumbai. Strong focus on senior ICs."
   },
@@ -154,6 +155,7 @@ const INITIAL_APPLICATIONS = [
     video_duration: 54,
     video_quality: "Clear",
     resume_name: "Arjun_Mehta_Lead_Frontend_CV.pdf",
+    resume_url: "/resumes/Arjun_Mehta_Lead_Frontend_CV.pdf",
     skills: ["React", "TypeScript", "Tailwind CSS", "Architecture", "PWA"],
     notes: "Built design systems and high-throughput checkout applications."
   },
@@ -174,6 +176,7 @@ const INITIAL_APPLICATIONS = [
     video_duration: 72,
     video_quality: "High clarity · Passionate",
     resume_name: "Sneha_Kapoor_Design_Portfolio.pdf",
+    resume_url: "/resumes/Sneha_Kapoor_Design_Portfolio.pdf",
     skills: ["Figma", "UI/UX", "User Research", "Prototyping", "Design Systems"],
     notes: "Designed consumer mobile apps with over 2M monthly active users."
   },
@@ -194,6 +197,7 @@ const INITIAL_APPLICATIONS = [
     video_duration: 61,
     video_quality: "Clear",
     resume_name: "Vikram_M_Recruiter_Resume.pdf",
+    resume_url: "/resumes/Vikram_M_Recruiter_Resume.pdf",
     skills: ["Talent Sourcing", "Screening", "Interviewing", "Campus Hiring"],
     notes: "Wide network across top tier engineering colleges in India."
   }

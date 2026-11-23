@@ -25,7 +25,11 @@ import {
   Star,
   ThumbsUp,
   ThumbsDown,
-  ArrowUpRight
+  ArrowUpRight,
+  ZoomIn,
+  ZoomOut,
+  Maximize2,
+  Minimize2
 } from "lucide-react";
 import BrandMark from "@/components/brand/BrandMark";
 import { base44 } from "@/api/base44Client";
@@ -49,6 +53,9 @@ export default function RecruiterWebDashboard() {
   // Modals & Drawers
   const [videoModalApp, setVideoModalApp] = useState(null);
   const [resumeModalApp, setResumeModalApp] = useState(null);
+  const [videoPopupMode, setVideoPopupMode] = useState("docked"); // 'docked' | 'centered'
+  const [cvPopupMode, setCvPopupMode] = useState("docked"); // 'docked' | 'centered'
+  const [cvZoom, setCvZoom] = useState(100);
   const [postJobModalOpen, setPostJobModalOpen] = useState(false);
   const [interviewModalApp, setInterviewModalApp] = useState(null);
   const [toastMessage, setToastMessage] = useState("");
@@ -931,140 +938,243 @@ export default function RecruiterWebDashboard() {
         )}
       </div>
 
-      {/* MODAL 1: WATCH VIDEO PITCH */}
+      {/* 1. CANDIDATE VIDEO PITCH POPUP (BACKGROUND SCROLLING ENABLED) */}
       {videoModalApp && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/85 p-4 animate-in fade-in duration-200">
-          <div className="relative w-full max-w-lg rounded-3xl bg-card border border-border p-6 space-y-4 shadow-2xl">
-            <div className="flex items-center justify-between border-b border-border pb-3">
-              <div>
-                <h3 className="font-heading text-base font-bold text-foreground">
-                  {videoModalApp.candidate_name || videoModalApp.applicant_name}'s Video Pitch
-                </h3>
-                <p className="text-xs text-foreground/60">{videoModalApp.job_title} · 68s duration</p>
+        <aside
+          aria-label="Candidate Video Pitch Popup"
+          className={`fixed z-50 transition-all duration-300 ease-out pointer-events-auto ${
+            videoPopupMode === "centered"
+              ? "top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 w-[540px] max-w-[calc(100vw-32px)]"
+              : "bottom-6 right-6 md:right-8 w-[430px] max-w-[calc(100vw-32px)]"
+          }`}
+        >
+          <div className="rounded-3xl border border-border/90 bg-card/95 backdrop-blur-2xl p-4 shadow-[0_20px_60px_-15px_rgba(0,0,0,0.85)] space-y-3 ring-1 ring-white/10">
+            {/* Top Bar with Candidate Name & Controls */}
+            <div className="flex items-center justify-between border-b border-border/70 pb-2.5">
+              <div className="flex items-center gap-2.5 min-w-0 pr-2">
+                <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg brand-gradient text-xs font-black text-white shadow-sm">
+                  {(videoModalApp.candidate_name || videoModalApp.applicant_name || "CA")
+                    .split(" ")
+                    .map((n) => n[0])
+                    .join("")}
+                </div>
+                <div className="min-w-0">
+                  <h3 className="font-heading text-sm font-bold text-foreground truncate">
+                    {videoModalApp.candidate_name || videoModalApp.applicant_name}
+                  </h3>
+                  <p className="text-[10px] text-foreground/50 truncate flex items-center gap-1">
+                    <span>{videoModalApp.job_title}</span>
+                    <span>·</span>
+                    <span className="text-primary font-bold">Video Pitch</span>
+                  </p>
+                </div>
               </div>
-              <button
-                onClick={() => setVideoModalApp(null)}
-                className="rounded-full bg-muted p-1.5 text-foreground/60 hover:text-foreground"
-              >
-                <X className="h-4 w-4" />
-              </button>
+
+              <div className="flex items-center gap-1 shrink-0">
+                <button
+                  type="button"
+                  onClick={() => setVideoPopupMode((prev) => (prev === "docked" ? "centered" : "docked"))}
+                  className="rounded-lg p-1 text-foreground/50 hover:text-foreground hover:bg-muted transition"
+                  title={videoPopupMode === "docked" ? "Center Popup" : "Dock to Corner"}
+                >
+                  {videoPopupMode === "docked" ? <Maximize2 className="h-3.5 w-3.5" /> : <Minimize2 className="h-3.5 w-3.5" />}
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setVideoModalApp(null)}
+                  className="rounded-lg p-1 text-foreground/50 hover:text-foreground hover:bg-muted transition"
+                  title="Close Video Pitch"
+                >
+                  <X className="h-4 w-4" />
+                </button>
+              </div>
             </div>
 
-            <div className="relative aspect-video w-full rounded-2xl bg-black overflow-hidden shadow-lg">
+            {/* Standard HTML5 Video Player with Controls */}
+            <div className="relative aspect-video w-full rounded-2xl bg-black overflow-hidden shadow-inner ring-1 ring-border/50">
               <video
+                key={videoModalApp.id}
                 src={videoModalApp.video_pitch_url || videoModalApp.video_url}
                 controls
                 autoPlay
+                playsInline
                 className="h-full w-full object-contain"
               />
             </div>
 
-            <div className="grid grid-cols-2 gap-3 pt-2">
-              <button
-                onClick={() => {
-                  handleStatusChange(videoModalApp.id, "shortlisted");
-                  setVideoModalApp(null);
-                }}
-                className="rounded-xl brand-gradient py-2.5 text-xs font-bold text-white shadow-sm"
-              >
-                Shortlist Candidate
-              </button>
-              <button
-                onClick={() => {
-                  setInterviewModalApp(videoModalApp);
-                  setVideoModalApp(null);
-                }}
-                className="rounded-xl border border-border py-2.5 text-xs font-bold text-foreground/80 hover:border-primary/50"
-              >
-                Schedule Interview Call
-              </button>
+            {/* Candidate Actions Bar */}
+            <div className="flex items-center justify-between gap-2 pt-1 text-xs">
+              <div className="flex items-center gap-1.5">
+                <button
+                  type="button"
+                  onClick={() => handleStatusChange(videoModalApp.id, "shortlisted")}
+                  className="rounded-xl bg-emerald-500/15 border border-emerald-500/20 px-3 py-1.5 text-xs font-bold text-emerald-500 hover:bg-emerald-500 hover:text-white transition press"
+                >
+                  Shortlist
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setInterviewModalApp(videoModalApp);
+                    setVideoModalApp(null);
+                  }}
+                  className="rounded-xl brand-gradient px-3 py-1.5 text-xs font-bold text-white shadow-sm hover:opacity-95 transition press"
+                >
+                  Schedule Interview
+                </button>
+              </div>
+
+              <span className="text-[10px] text-foreground/40 hidden sm:inline">
+                Scroll pipeline list freely ↓
+              </span>
             </div>
           </div>
-        </div>
+        </aside>
       )}
 
-      {/* MODAL 2: VIEW FULL RESUME */}
+      {/* 2. CANDIDATE CV PREVIEW POPUP WITH EMBEDDED PDF VIEWER (BACKGROUND SCROLLING ENABLED) */}
       {resumeModalApp && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/80 p-4 animate-in fade-in duration-200">
-          <div className="relative w-full max-w-2xl rounded-3xl bg-card border border-border p-6 space-y-5 shadow-2xl max-h-[90vh] overflow-y-auto">
-            <div className="flex items-center justify-between border-b border-border pb-4">
-              <div>
-                <h3 className="font-heading text-xl font-bold text-foreground">
-                  {resumeModalApp.candidate_name || resumeModalApp.applicant_name}
-                </h3>
-                <p className="text-xs text-foreground/60">Applied for: {resumeModalApp.job_title}</p>
-              </div>
-              <button
-                onClick={() => setResumeModalApp(null)}
-                className="rounded-full bg-muted p-1.5 text-foreground/60 hover:text-foreground"
-              >
-                <X className="h-4 w-4" />
-              </button>
-            </div>
-
-            <div className="grid grid-cols-1 md:grid-cols-3 gap-4 text-xs">
-              <div className="rounded-xl bg-muted/60 p-3.5 space-y-1">
-                <span className="font-bold text-foreground block">Email</span>
-                <span className="text-foreground/70">{resumeModalApp.candidate_email || "candidate@recruvate.com"}</span>
-              </div>
-              <div className="rounded-xl bg-muted/60 p-3.5 space-y-1">
-                <span className="font-bold text-foreground block">Phone</span>
-                <span className="text-foreground/70">+91 98201 44521</span>
-              </div>
-              <div className="rounded-xl bg-muted/60 p-3.5 space-y-1">
-                <span className="font-bold text-foreground block">Location</span>
-                <span className="text-foreground/70">{resumeModalApp.location || "Mumbai / Bengaluru"}</span>
-              </div>
-            </div>
-
-            <div className="space-y-2">
-              <h4 className="font-heading text-xs font-bold uppercase tracking-wider text-foreground/60">
-                Key Professional Competencies
-              </h4>
-              <div className="flex flex-wrap gap-1.5">
-                {(resumeModalApp.skills || ["React", "TypeScript", "Node.js", "System Architecture"]).map((s, idx) => (
-                  <span key={idx} className="rounded-lg bg-primary/10 border border-primary/20 px-2.5 py-1 text-xs font-semibold text-primary">
-                    {s}
-                  </span>
-                ))}
-              </div>
-            </div>
-
-            <div className="space-y-2">
-              <h4 className="font-heading text-xs font-bold uppercase tracking-wider text-foreground/60">
-                Experience Timeline & Background
-              </h4>
-              <div className="rounded-2xl border border-border p-4 space-y-3 bg-background text-xs">
-                <div>
-                  <p className="font-bold text-foreground">Senior Engineering & Technical Leadership</p>
-                  <p className="text-[11px] text-foreground/50">4+ Years Experience · Product & High-Scale Systems</p>
-                  <p className="text-foreground/70 mt-1 leading-relaxed">
-                    Proven track record in high-impact delivery, clean architecture, and rapid agile development. Successfully reduced response latencies by 40% and mentored 5 junior engineers.
+        <aside
+          aria-label="Candidate CV Preview Popup"
+          className={`fixed z-50 transition-all duration-300 ease-out pointer-events-auto ${
+            cvPopupMode === "centered"
+              ? "top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 w-[760px] max-w-[calc(100vw-32px)] h-[86vh]"
+              : "bottom-6 right-6 md:right-8 w-[640px] max-w-[calc(100vw-32px)] h-[84vh] max-h-[780px]"
+          }`}
+        >
+          <div className="flex flex-col h-full rounded-3xl border border-border/90 bg-card/98 backdrop-blur-2xl shadow-[0_25px_70px_-15px_rgba(0,0,0,0.85)] ring-1 ring-white/10 overflow-hidden">
+            {/* Header with Candidate Name, Zoom Controls, Download, and Close */}
+            <div className="flex flex-wrap items-center justify-between border-b border-border/70 px-4 py-3 bg-muted/30 gap-2 shrink-0">
+              <div className="flex items-center gap-2.5 min-w-0 pr-2">
+                <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg brand-gradient text-xs font-black text-white shadow-sm">
+                  {(resumeModalApp.candidate_name || resumeModalApp.applicant_name || "CA")
+                    .split(" ")
+                    .map((n) => n[0])
+                    .join("")}
+                </div>
+                <div className="min-w-0">
+                  <h3 className="font-heading text-sm font-bold text-foreground truncate">
+                    {resumeModalApp.candidate_name || resumeModalApp.applicant_name}
+                  </h3>
+                  <p className="text-[10px] text-foreground/50 truncate flex items-center gap-1">
+                    <span>{resumeModalApp.job_title}</span>
+                    <span>·</span>
+                    <span className="text-primary font-bold">Curriculum Vitae</span>
                   </p>
                 </div>
               </div>
+
+              {/* Interactive Zoom & Download Controls */}
+              <div className="flex items-center gap-1.5">
+                {/* Zoom Out */}
+                <button
+                  type="button"
+                  onClick={() => setCvZoom((z) => Math.max(70, z - 15))}
+                  className="flex items-center justify-center h-7 w-7 rounded-lg border border-border bg-card text-foreground/70 hover:text-foreground hover:bg-muted transition"
+                  title="Zoom Out"
+                >
+                  <ZoomOut className="h-3.5 w-3.5" />
+                </button>
+
+                {/* Current Zoom Percentage / Reset */}
+                <button
+                  type="button"
+                  onClick={() => setCvZoom(100)}
+                  className="px-2 py-0.5 text-[11px] font-bold text-foreground/70 rounded-lg border border-border bg-card hover:text-primary transition"
+                  title="Reset Zoom (100%)"
+                >
+                  {cvZoom}%
+                </button>
+
+                {/* Zoom In */}
+                <button
+                  type="button"
+                  onClick={() => setCvZoom((z) => Math.min(180, z + 15))}
+                  className="flex items-center justify-center h-7 w-7 rounded-lg border border-border bg-card text-foreground/70 hover:text-foreground hover:bg-muted transition"
+                  title="Zoom In"
+                >
+                  <ZoomIn className="h-3.5 w-3.5" />
+                </button>
+
+                {/* Download CV */}
+                <a
+                  href={resumeModalApp.resume_url || `/resumes/${resumeModalApp.resume_name || "sample-cv.pdf"}`}
+                  download={resumeModalApp.resume_name || "Candidate_CV.pdf"}
+                  className="flex items-center gap-1 h-7 px-2.5 rounded-lg border border-primary/30 bg-primary/10 text-primary text-[11px] font-bold hover:bg-primary hover:text-white transition press"
+                  title="Download Candidate CV"
+                >
+                  <Download className="h-3 w-3" />
+                  <span className="hidden sm:inline">Download</span>
+                </a>
+
+                {/* Mode Toggle (Dock / Center) */}
+                <button
+                  type="button"
+                  onClick={() => setCvPopupMode((prev) => (prev === "docked" ? "centered" : "docked"))}
+                  className="flex items-center justify-center h-7 w-7 rounded-lg border border-border bg-card text-foreground/60 hover:text-foreground transition"
+                  title={cvPopupMode === "docked" ? "Center Popup" : "Dock to Side"}
+                >
+                  {cvPopupMode === "docked" ? <Maximize2 className="h-3.5 w-3.5" /> : <Minimize2 className="h-3.5 w-3.5" />}
+                </button>
+
+                {/* Close Button */}
+                <button
+                  type="button"
+                  onClick={() => setResumeModalApp(null)}
+                  className="flex items-center justify-center h-7 w-7 rounded-lg bg-muted text-foreground/70 hover:text-foreground hover:bg-foreground/10 transition ml-1"
+                  title="Close CV Preview"
+                >
+                  <X className="h-4 w-4" />
+                </button>
+              </div>
             </div>
 
-            <div className="flex items-center justify-between pt-2 border-t border-border">
-              <a
-                href={resumeModalApp.resume_url || "#"}
-                target="_blank"
-                rel="noreferrer"
-                className="flex items-center gap-1.5 rounded-xl border border-border px-3.5 py-2 text-xs font-bold text-foreground/80 hover:border-primary/50"
+            {/* Embedded PDF Viewer Component */}
+            <div className="flex-1 w-full bg-[#1b1926] overflow-auto relative">
+              <div
+                className="w-full h-full transition-transform duration-150 origin-top flex justify-center"
+                style={{ transform: `scale(${cvZoom / 100})`, transformOrigin: "top center" }}
               >
-                <Download className="h-3.5 w-3.5" />
-                <span>Download Verified PDF</span>
-              </a>
+                <iframe
+                  src={`${resumeModalApp.resume_url || `/resumes/${resumeModalApp.resume_name || "sample-cv.pdf"}`}#zoom=${cvZoom}&toolbar=1&navpanes=0`}
+                  title={`${resumeModalApp.candidate_name || "Candidate"} CV`}
+                  className="w-full h-full border-0 min-h-[580px] bg-white/5"
+                />
+              </div>
+            </div>
 
-              <button
-                onClick={() => setResumeModalApp(null)}
-                className="rounded-xl brand-gradient px-5 py-2 text-xs font-bold text-white shadow-sm"
-              >
-                Close Resume
-              </button>
+            {/* Footer with Candidate Contact & Quick Pipeline Triggers */}
+            <div className="border-t border-border/80 px-4 py-2.5 bg-card flex flex-wrap items-center justify-between gap-2 text-xs shrink-0">
+              <div className="flex items-center gap-2 text-[11px] text-foreground/60">
+                <span className="font-bold text-foreground">{resumeModalApp.candidate_email || "verified@recruvate.com"}</span>
+                <span>·</span>
+                <span>{resumeModalApp.location || "India"}</span>
+                <span>·</span>
+                <span className="text-emerald-500 font-bold">{resumeModalApp.match_score || 94}% Match</span>
+              </div>
+
+              <div className="flex items-center gap-2">
+                <button
+                  type="button"
+                  onClick={() => handleStatusChange(resumeModalApp.id, "shortlisted")}
+                  className="rounded-lg bg-emerald-500/15 border border-emerald-500/20 px-2.5 py-1 text-[11px] font-bold text-emerald-500 hover:bg-emerald-500 hover:text-white transition"
+                >
+                  Shortlist
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setInterviewModalApp(resumeModalApp);
+                    setResumeModalApp(null);
+                  }}
+                  className="rounded-lg brand-gradient px-3 py-1 text-[11px] font-bold text-white shadow-sm hover:opacity-95 transition"
+                >
+                  Schedule Interview
+                </button>
+              </div>
             </div>
           </div>
-        </div>
+        </aside>
       )}
 
       {/* MODAL 3: POST NEW VACANCY */}

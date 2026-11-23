@@ -297,6 +297,31 @@ This file explains in **simple words**:
 
 ---
 
+## 25. Candidate Pipeline Video Pitch & CV Preview Popups (Background Scrolling Enabled)
+* **What was the problem?**
+  Previously, opening a candidate video pitch or resume opened a standard blocking modal that locked the entire browser viewport with a dark overlay, preventing the recruiter from scrolling through the Candidate Pipeline list while previewing.
+* **How it was fixed:**
+  - **Non-Blocking Floating Popups:** Removed the full-screen scroll-blocking backdrop and replaced it with floating, pointer-friendly popups. Recruiter can scroll up and down the candidate pipeline table freely with zero scroll jumping or freezing.
+  - **Video Pitch Popup:**
+    - Opens when clicking the **Pitch** button.
+    - Standard HTML5 video player with play, pause, volume slider, time scrubber, and fullscreen controls.
+    - Displays candidate name at the top.
+    - Includes a clear close (X) button and quick action triggers (Shortlist, Schedule Interview).
+    - Can toggle between bottom-right docked mode and centered preview mode.
+  - **CV Preview Popup:**
+    - Opens when clicking the **CV** button.
+    - Renders the candidate's CV inside an embedded PDF viewer.
+    - Zoom In (`+`), Zoom Out (`-`), and Reset Zoom (`100%`) buttons.
+    - Direct PDF Download button.
+    - Full page scrolling through all pages of the CV.
+    - Displays candidate name and contact information at the top.
+    - Includes a clear close (X) button.
+  - **Scroll Position Preserved:** Opening or closing the popup never resets the scroll position or forces the page to jump.
+* **What it does now:**
+  Recruiters can browse, compare, and scroll through the Candidate Pipeline while watching pitch videos and reading CVs side-by-side.
+
+---
+
 ## Summary of Commands to Run
 
 To run the app right now:
