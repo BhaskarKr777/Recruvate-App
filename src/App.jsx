@@ -2,7 +2,7 @@ import { useEffect } from 'react'
 import { Toaster } from "@/components/ui/toaster"
 import { QueryClientProvider } from '@tanstack/react-query'
 import { queryClientInstance } from '@/lib/query-client'
-import { BrowserRouter as Router, Navigate, Route, Routes } from 'react-router-dom';
+import { BrowserRouter as Router, Navigate, Route, Routes, useLocation } from 'react-router-dom';
 import PageNotFound from './lib/PageNotFound';
 import { AuthProvider, useAuth } from '@/lib/AuthContext';
 import UserNotRegisteredError from '@/components/UserNotRegisteredError';
@@ -21,6 +21,7 @@ import Landing from '@/pages/Landing';
 import EmployerLogin from '@/pages/EmployerLogin';
 import EmployerOnboarding from '@/pages/EmployerOnboarding';
 import EmployerDashboard from '@/pages/EmployerDashboard';
+import RecruiterWebDashboard from '@/pages/RecruiterWebDashboard';
 
 const AuthenticatedApp = () => {
   const { user, isAuthenticated, isLoadingAuth, isLoadingPublicSettings, authError } = useAuth();
@@ -49,6 +50,12 @@ const AuthenticatedApp = () => {
       <Route path="/employer/dashboard" element={<EmployerDashboard />} />
       <Route path="/employer" element={<Navigate to="/employer/dashboard" replace />} />
 
+      {/* Recruiter / HR Web Dashboard */}
+      <Route path="/recruiter/dashboard" element={<RecruiterWebDashboard />} />
+      <Route path="/recruiter" element={<Navigate to="/recruiter/dashboard" replace />} />
+      <Route path="/employer/web-dashboard" element={<RecruiterWebDashboard />} />
+      <Route path="/employer/web" element={<Navigate to="/recruiter/dashboard" replace />} />
+
       {/* Candidate Auth */}
       <Route path="/login" element={<Login />} />
       <Route path="/register" element={<Register />} />
@@ -76,6 +83,31 @@ const AuthenticatedApp = () => {
 };
 
 
+const AppFrame = () => {
+  const location = useLocation();
+  const isWebDashboard =
+    location.pathname.startsWith('/recruiter') ||
+    location.pathname.startsWith('/employer/web');
+
+  if (isWebDashboard) {
+    return (
+      <div className="min-h-screen w-full bg-background text-foreground">
+        <ScrollToTop />
+        <AuthenticatedApp />
+      </div>
+    );
+  }
+
+  return (
+    <div className="min-h-screen w-full bg-[#0d0c14] flex justify-center">
+      <div className="w-full max-w-md min-h-screen bg-background relative flex flex-col shadow-[0_0_60px_rgba(0,0,0,0.5)] border-x border-border/30 overflow-x-hidden">
+        <ScrollToTop />
+        <AuthenticatedApp />
+      </div>
+    </div>
+  );
+};
+
 function App() {
   useEffect(() => {
     const mql = window.matchMedia('(prefers-color-scheme: dark)');
@@ -89,12 +121,7 @@ function App() {
     <AuthProvider>
       <QueryClientProvider client={queryClientInstance}>
         <Router>
-          <div className="min-h-screen w-full bg-[#0d0c14] flex justify-center">
-            <div className="w-full max-w-md min-h-screen bg-background relative flex flex-col shadow-[0_0_60px_rgba(0,0,0,0.5)] border-x border-border/30 overflow-x-hidden">
-              <ScrollToTop />
-              <AuthenticatedApp />
-            </div>
-          </div>
+          <AppFrame />
         </Router>
         <Toaster />
       </QueryClientProvider>

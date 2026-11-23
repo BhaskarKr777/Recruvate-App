@@ -145,7 +145,7 @@ export default function Landing() {
                       I'm Hiring Talent
                     </h3>
                     <span className="rounded-full bg-primary/15 px-2 py-0.5 text-[9px] font-extrabold uppercase tracking-wider text-primary">
-                      HR Mode
+                      HR Mobile
                     </span>
                   </div>
                   <p className="text-xs text-foreground/60">
@@ -155,6 +155,32 @@ export default function Landing() {
               </div>
               <ChevronRight className="h-5 w-5 text-foreground/30 group-hover:text-primary group-hover:translate-x-0.5 transition" />
             </div>
+          </Link>
+
+          {/* HR Web Dashboard Direct Link */}
+          <Link
+            to="/recruiter/dashboard"
+            className="group flex items-center justify-between rounded-2xl border border-primary/30 bg-primary/5 p-4 transition hover:border-primary hover:bg-primary/10 press"
+          >
+            <div className="flex items-center gap-3">
+              <div className="flex h-11 w-11 items-center justify-center rounded-xl brand-gradient text-white shadow-sm">
+                <Building2 className="h-5 w-5" />
+              </div>
+              <div>
+                <div className="flex items-center gap-2">
+                  <h3 className="font-heading text-base font-bold text-foreground group-hover:text-primary transition">
+                    HR Web Dashboard
+                  </h3>
+                  <span className="rounded-full bg-primary/20 px-2 py-0.5 text-[9px] font-extrabold uppercase tracking-wider text-primary">
+                    Widescreen Web
+                  </span>
+                </div>
+                <p className="text-xs text-foreground/60">
+                  Full recruiter workspace with video theater
+                </p>
+              </div>
+            </div>
+            <ChevronRight className="h-5 w-5 text-foreground/30 group-hover:text-primary group-hover:translate-x-0.5 transition" />
           </Link>
         </section>
 

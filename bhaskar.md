@@ -279,6 +279,24 @@ This file explains in **simple words**:
 
 ---
 
+## 24. HR & Recruiter Web Dashboard (`src/pages/RecruiterWebDashboard.jsx`)
+* **What was the problem?**
+  Recruiters needed a full desktop/widescreen web dashboard to manage candidates, watch video pitches, review resumes, and post vacancies on a larger display, while keeping the mobile app view intact on separate links.
+* **How it was fixed:**
+  - Created `src/pages/RecruiterWebDashboard.jsx` matching the Recruvate brand theme (warm palette, Caveat/Archivo typography, brand gradients).
+  - Configured dedicated URL routes: `/recruiter/dashboard` and `/employer/web-dashboard`.
+  - Updated `App.jsx` with an adaptive frame: mobile routes stay inside the centered mobile app frame, while the HR Web Dashboard expands across the full desktop browser width.
+  - Features included in the web dashboard:
+    1. **Overview Metrics:** Active vacancies, total applicants, video pitches submitted, and 48-hour clock compliance tracker.
+    2. **Candidate Pipeline Table:** Multi-stage filtering (`Applied`, `Shortlisted`, `Interview`, `Offered`, `Declined`), live search, match scores, and 48-hour SLA countdown chips.
+    3. **Video Pitch Theater:** Dedicated cinema mode to watch 60-90s candidate video pitches back-to-back with rubric evaluation, star ratings, and hiring team notes.
+    4. **Interactive Modals:** High-resolution video pitch player, full verified resume viewer with PDF download, schedule interview modal, and create new vacancy modal.
+    5. **1-Click Switching:** Seamless switch buttons between the Web Dashboard and the Mobile App View (`/employer/dashboard`).
+* **What it does now:**
+  Recruiters have a dedicated, user-friendly desktop web workstation at `/recruiter/dashboard`, while mobile users can continue using `/employer/dashboard`.
+
+---
+
 ## Summary of Commands to Run
 
 To run the app right now:
@@ -286,7 +304,8 @@ To run the app right now:
 npm run dev
 ```
 Then open your browser to: **http://127.0.0.1:5173/**
+- HR / Recruiter Web Dashboard: **http://127.0.0.1:5173/recruiter/dashboard**
+- HR / Employer Mobile Dashboard: **http://127.0.0.1:5173/employer/dashboard**
 - Landing Page: **http://127.0.0.1:5173/** or **http://127.0.0.1:5173/landing**
 - HR / Employer Login: **http://127.0.0.1:5173/employer/login**
-- HR / Employer Dashboard: **http://127.0.0.1:5173/employer/dashboard**
 - Candidate Portal: **http://127.0.0.1:5173/login**

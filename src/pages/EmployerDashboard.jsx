@@ -14,11 +14,12 @@ import {
   FileText, 
   Phone, 
   Mail, 
-  PauseCircle,
-  PlayCircle,
-  MessageSquare,
-  UserCheck,
-  Send
+  PauseCircle, 
+  PlayCircle, 
+  MessageSquare, 
+  UserCheck, 
+  Send,
+  Monitor
 } from "lucide-react";
 import BrandMark from "@/components/brand/BrandMark";
 import { base44 } from "@/api/base44Client";
@@ -190,12 +191,21 @@ export default function EmployerDashboard() {
           </div>
 
           <div className="flex items-center gap-2">
+            <Link
+              to="/recruiter/dashboard"
+              className="flex items-center gap-1 rounded-xl border border-primary/25 bg-primary/10 px-2.5 py-1.5 text-xs font-bold text-primary hover:bg-primary hover:text-white transition press"
+              title="Open HR Web Dashboard"
+            >
+              <Monitor className="h-3.5 w-3.5" />
+              <span>Web</span>
+            </Link>
+
             <button
               onClick={() => setPostModalOpen(true)}
               className="flex items-center gap-1 rounded-xl brand-gradient px-3 py-1.5 text-xs font-bold text-white shadow-sm hover:opacity-95 transition press"
             >
               <Plus className="h-3.5 w-3.5" />
-              <span>Post Job</span>
+              <span>Post</span>
             </button>
             <button
               onClick={handleSwitchToCandidate}
@@ -562,6 +572,14 @@ export default function EmployerDashboard() {
             <UserCheck className="h-4 w-4" />
             <span>Candidate</span>
           </button>
+
+          <Link
+            to="/recruiter/dashboard"
+            className="flex flex-col items-center gap-1 text-[10px] font-bold text-primary hover:opacity-80"
+          >
+            <Monitor className="h-4 w-4" />
+            <span>Web View</span>
+          </Link>
         </div>
       </nav>
 
