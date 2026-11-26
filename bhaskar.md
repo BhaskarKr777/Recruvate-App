@@ -322,6 +322,67 @@ This file explains in **simple words**:
 
 ---
 
+## 26. Expanded Candidates List for Scrolling & Filter Testing
+* **What was the problem?**
+  Previously, only 4 mock candidates existed (`app-101` to `app-104`). Because the list was so short, it wasn't possible to properly test the page scrolling, sticky headers, table vertical scrolling, filter chips, and sorting behavior.
+* **How it was fixed:**
+  - Expanded the candidates database to **25 rich, diverse candidate profiles** with realistic data:
+    - Engineering (Lead React Frontend, Full Stack Node.js, AI/ML Engineers).
+    - Design (Senior Product Designers, UX Researchers).
+    - Human Resources (Senior Technical Recruiters, People & Culture Specialists).
+    - Multiple locations (Bengaluru, Mumbai, Delhi NCR, Pune, Hyderabad, Chennai, Kolkata, Remote).
+    - Varied 48-hour response SLAs (Urgent, Overdue, and On-track timers).
+    - Working video pitches (using Google test videos), verified CV names, skills, and recruiter notes.
+  - **Sticky Header & Scroll Container:** Pinned the candidate table header in the web recruiter dashboard so column headers stay in place while scrolling down through the 25 rows.
+  - **Smart Storage Upgrade:** Updated `base44Client.js` so that if a browser already visited the app with the older 4 items, it automatically merges the new candidates into local storage without requiring manual cache clearing.
+  - **Quick Reset Option:** Added a "Reload 25 Candidates" button on both dashboards to allow instant reset during testing.
+* **What it does now:**
+  You now have a long, interactive list of 25 candidates to test smooth scrolling, sorting (by match score, urgency, or name), filtering, video pitch viewing, and CV previews.
+
+---
+
+## 27. Exclusive Candidate Preview Popups (Video Pitch & CV) with Smooth Transitions
+* **What was the problem?**
+  Previously, Video Pitch and CV previews were managed by two independent states (`videoModalApp` and `resumeModalApp`). It was possible for both popups to open at once, and switching between a candidate's video pitch and CV was abrupt without smooth animations.
+* **How it was fixed:**
+  - **Single Preview State Management:** Unified both preview types under a single state:
+    - `null`: No preview open.
+    - `'video'`: Video Pitch preview open.
+    - `'cv'`: CV preview open.
+  - **Exclusive Preview Behavior:** Only one preview can ever be open at a time.
+    - Clicking **Pitch** automatically closes any open CV preview with smooth transition before displaying the video.
+    - Clicking **CV** automatically closes any open video preview with smooth transition before displaying the CV.
+    - Clicking the **currently active preview button again** closes the preview cleanly.
+    - The active button in the candidate list is clearly highlighted with an active brand border and ring.
+  - **Smooth Animations & Natural Easing:**
+    - **Opening:** Smooth fade-in combined with a subtle scale-up effect (`opacity-0 scale-95` to `opacity-100 scale-100`) over 250ms with ease-out.
+    - **Closing:** Smooth fade-out combined with a subtle scale-down effect over 200ms with ease-in before state cleanup.
+    - **Switching:** Cross-fading and smooth morphing (160ms transition) when toggling between Video Pitch and CV without flickering, layout shifts, or abrupt disappearances.
+    - Added quick-toggle switcher tabs (`[ Pitch ]` / `[ CV ]`) inside the popup header for instant 1-click switching.
+  - **Background Scrolling Preserved:** Recruiter can scroll up and down the 25-candidate pipeline table freely while watching videos or reading CVs.
+* **What it does now:**
+  Recruiters enjoy a seamless, professional experience flipping between candidate video pitches and verified CVs while continuing to browse and scroll through the talent pipeline.
+
+---
+
+## 28. Borderless Modern Redesign for Employer Dashboard
+* **What was the problem?**
+  The Employer Dashboard (`/employer/dashboard`) had harsh, boxy borders across every element (header borders, 2x2 metric cards borders, tab segmented borders, search input borders, filter chip borders, candidate and vacancy card borders, and modal borders). It also had side border lines on the centered frame.
+* **How it was fixed:**
+  - **Removed all 39 explicit borders** from [`src/pages/EmployerDashboard.jsx`](file:///c:/MyCode/RecruvateApp/Recruvate-App/src/pages/EmployerDashboard.jsx).
+  - Replaced harsh borders with clean, modern, borderless styling:
+    - **Header & Bottom Navigation:** Borderless with soft backdrop blur and subtle elevated shadow.
+    - **Metric Cards:** Clean rounded card backgrounds with soft shadows (`shadow-xs`).
+    - **Tab Controls:** Clean muted pill background (`bg-muted/60`).
+    - **Search & Filter Controls:** Borderless input fields with smooth focus rings and card-style filter chips.
+    - **Candidate & Vacancy Cards:** Borderless cards with refined shadows (`shadow-sm` hovering to `shadow-md`).
+    - **Modals & Dialogs:** Borderless floating cards with deep, smooth drop shadows and borderless form inputs.
+  - **Outer Frame (`App.jsx`):** Removed `border-x border-border/30` from the mobile app container.
+* **What it does now:**
+  The Employer Dashboard now features a modern, clean, borderless interface matching the design standard of the web workspace.
+
+---
+
 ## Summary of Commands to Run
 
 To run the app right now:

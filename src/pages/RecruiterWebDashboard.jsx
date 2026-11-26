@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useMemo } from "react";
+import React, { useState, useEffect, useMemo, useRef } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import {
   Building2,
@@ -29,7 +29,8 @@ import {
   ZoomIn,
   ZoomOut,
   Maximize2,
-  Minimize2
+  Minimize2,
+  ChevronDown
 } from "lucide-react";
 import BrandMark from "@/components/brand/BrandMark";
 import { base44 } from "@/api/base44Client";
@@ -50,15 +51,69 @@ export default function RecruiterWebDashboard() {
   const [searchQuery, setSearchQuery] = useState("");
   const [sortBy, setSortBy] = useState("match"); // 'match' | 'clock' | 'name'
 
-  // Modals & Drawers
-  const [videoModalApp, setVideoModalApp] = useState(null);
-  const [resumeModalApp, setResumeModalApp] = useState(null);
-  const [videoPopupMode, setVideoPopupMode] = useState("docked"); // 'docked' | 'centered'
-  const [cvPopupMode, setCvPopupMode] = useState("docked"); // 'docked' | 'centered'
+  // Single Exclusive Preview State: null | 'video' | 'cv'
+  const [previewType, setPreviewType] = useState(null); // 'video' | 'cv' | null
+  const [previewApp, setPreviewApp] = useState(null); // Currently selected candidate application
+  const [popupAnimationState, setPopupAnimationState] = useState("closed"); // 'closed' | 'opening' | 'open' | 'closing' | 'switching'
+  const [popupMode, setPopupMode] = useState("docked"); // 'docked' | 'centered'
   const [cvZoom, setCvZoom] = useState(100);
   const [postJobModalOpen, setPostJobModalOpen] = useState(false);
   const [interviewModalApp, setInterviewModalApp] = useState(null);
   const [toastMessage, setToastMessage] = useState("");
+  const [statusMenuId, setStatusMenuId] = useState(null);
+
+  const closeTimerRef = useRef(null);
+  const switchTimerRef = useRef(null);
+
+  // Exclusive Preview Handlers with smooth animation
+  const closePreview = () => {
+    if (closeTimerRef.current) clearTimeout(closeTimerRef.current);
+    if (switchTimerRef.current) clearTimeout(switchTimerRef.current);
+    setPopupAnimationState("closing");
+    closeTimerRef.current = setTimeout(() => {
+      setPreviewType(null);
+      setPreviewApp(null);
+      setPopupAnimationState("closed");
+    }, 220);
+  };
+
+  const handleTogglePreview = (type, app) => {
+    if (closeTimerRef.current) {
+      clearTimeout(closeTimerRef.current);
+      closeTimerRef.current = null;
+    }
+    if (switchTimerRef.current) {
+      clearTimeout(switchTimerRef.current);
+      switchTimerRef.current = null;
+    }
+
+    // Clicking the active preview button again closes the preview
+    if (previewType === type && previewApp?.id === app.id && popupAnimationState !== "closing") {
+      closePreview();
+      return;
+    }
+
+    // If a preview is already open (switching from video to cv, cv to video, or switching candidate)
+    if (previewType && popupAnimationState !== "closed" && popupAnimationState !== "closing") {
+      setPopupAnimationState("switching");
+      switchTimerRef.current = setTimeout(() => {
+        setPreviewType(type);
+        setPreviewApp(app);
+        setPopupAnimationState("open");
+      }, 160);
+      return;
+    }
+
+    // Opening fresh from closed state
+    setPreviewApp(app);
+    setPreviewType(type);
+    setPopupAnimationState("opening");
+    requestAnimationFrame(() => {
+      requestAnimationFrame(() => {
+        setPopupAnimationState("open");
+      });
+    });
+  };
 
   // Video Theater State
   const [theaterActiveIndex, setTheaterActiveIndex] = useState(0);
@@ -213,9 +268,18 @@ export default function RecruiterWebDashboard() {
   }, [applications]);
 
   const currentTheaterApp = videoApps[theaterActiveIndex] || videoApps[0];
+  const availableResumeUrls = [
+    "/resumes/Pooja_Varma_CV_2026.pdf",
+    "/resumes/Arjun_Mehta_Lead_Frontend_CV.pdf",
+    "/resumes/Sneha_Kapoor_Design_Portfolio.pdf",
+    "/resumes/Vikram_M_Recruiter_Resume.pdf",
+  ];
+  const resumeUrl = availableResumeUrls.includes(previewApp?.resume_url)
+    ? previewApp.resume_url
+    : "/resumes/sample-cv.pdf";
 
   return (
-    <div className="min-h-screen bg-background text-foreground flex flex-col font-sans selection:bg-primary/20">
+    <div className="hru-dashboard min-h-screen bg-background text-foreground flex flex-col font-sans selection:bg-primary/20">
       {/* Toast Banner */}
       {toastMessage && (
         <div className="fixed top-6 right-6 z-50 flex items-center gap-3 rounded-2xl bg-foreground px-5 py-3 text-xs font-bold text-background shadow-2xl animate-in fade-in slide-in-from-top-3 duration-200">
@@ -225,14 +289,14 @@ export default function RecruiterWebDashboard() {
       )}
 
       {/* Top Navbar */}
-      <header className="sticky top-0 z-40 border-b border-border/80 bg-background/95 backdrop-blur-md">
+      <header className="sticky top-0 z-40 border-b border-border/55 bg-background/90 backdrop-blur-xl">
         <div className="mx-auto flex h-16 w-full max-w-7xl items-center justify-between px-6">
           {/* Brand & Portal Badge */}
           <div className="flex items-center gap-4">
             <Link to="/landing" className="flex items-center gap-2 press">
               <BrandMark size="sm" />
             </Link>
-            <span className="hidden sm:inline-flex items-center gap-1.5 rounded-full border border-primary/20 bg-primary/10 px-3 py-1 text-[11px] font-extrabold uppercase tracking-wider text-primary">
+            <span className="hidden sm:inline-flex items-center gap-1.5 rounded-full bg-primary/10 px-3 py-1 text-[11px] font-extrabold uppercase tracking-wider text-primary">
               <Building2 className="h-3.5 w-3.5" />
               <span>HR Web Dashboard</span>
             </span>
@@ -244,7 +308,7 @@ export default function RecruiterWebDashboard() {
           </div>
 
           {/* 48h Response Clock Health Badge */}
-          <div className="hidden md:flex items-center gap-2 rounded-full border border-emerald-500/20 bg-emerald-500/10 px-3.5 py-1 text-xs font-bold text-emerald-600">
+          <div className="hidden md:flex items-center gap-2 rounded-full bg-emerald-500/10 px-3.5 py-1.5 text-xs font-bold text-emerald-600">
             <Sparkles className="h-3.5 w-3.5" />
             <span>48h Clock Compliance: 100% On-Time</span>
           </div>
@@ -294,16 +358,32 @@ export default function RecruiterWebDashboard() {
       </header>
 
       {/* Main Container */}
-      <div className="mx-auto flex w-full max-w-7xl flex-1 flex-col px-6 py-6 space-y-6">
+      <div className="mx-auto flex w-full max-w-7xl flex-1 flex-col px-6 py-8 space-y-7">
         {/* Navigation Tabs Bar */}
-        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 border-b border-border pb-4">
+        <div className="dashboard-intro flex flex-col gap-5 lg:flex-row lg:items-end lg:justify-between">
+          <div className="min-w-0">
+            <div className="mb-3 flex items-center gap-2 text-[11px] font-bold uppercase tracking-[0.16em] text-primary">
+              <span className="h-2 w-2 rounded-full bg-primary animate-pulse" />
+              Talent workspace
+            </div>
+            <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+              <div>
+                <h1 className="font-heading text-2xl font-black tracking-tight text-foreground sm:text-3xl">Hiring overview</h1>
+                <p className="mt-1 text-sm text-foreground/55">A focused view of your candidate pipeline and next decisions.</p>
+              </div>
+              <div className="flex items-center gap-2 text-xs font-semibold text-foreground/50 lg:hidden">
+                <span className="h-2 w-2 rounded-full bg-emerald-500" />
+                {filteredApps.length} candidates in view
+              </div>
+            </div>
+          </div>
           <div className="flex items-center gap-2 overflow-x-auto no-scrollbar">
             <button
               onClick={() => setActiveTab("pipeline")}
               className={`flex items-center gap-2 rounded-xl px-4 py-2.5 text-xs font-bold transition ${
                 activeTab === "pipeline"
                   ? "bg-primary text-white shadow-sm"
-                  : "bg-card border border-border text-foreground/70 hover:text-foreground hover:bg-muted"
+                  : "bg-card/75 text-foreground/75 shadow-[0_1px_2px_rgba(0,0,0,0.12)] hover:bg-card hover:text-foreground hover:shadow-md"
               }`}
             >
               <Users className="h-3.5 w-3.5" />
@@ -315,7 +395,7 @@ export default function RecruiterWebDashboard() {
               className={`flex items-center gap-2 rounded-xl px-4 py-2.5 text-xs font-bold transition ${
                 activeTab === "vacancies"
                   ? "bg-primary text-white shadow-sm"
-                  : "bg-card border border-border text-foreground/70 hover:text-foreground hover:bg-muted"
+                  : "bg-card/75 text-foreground/75 shadow-[0_1px_2px_rgba(0,0,0,0.12)] hover:bg-card hover:text-foreground hover:shadow-md"
               }`}
             >
               <Briefcase className="h-3.5 w-3.5" />
@@ -327,7 +407,7 @@ export default function RecruiterWebDashboard() {
               className={`flex items-center gap-2 rounded-xl px-4 py-2.5 text-xs font-bold transition ${
                 activeTab === "theater"
                   ? "bg-primary text-white shadow-sm"
-                  : "bg-card border border-border text-foreground/70 hover:text-foreground hover:bg-muted"
+                  : "bg-card/75 text-foreground/75 shadow-[0_1px_2px_rgba(0,0,0,0.12)] hover:bg-card hover:text-foreground hover:shadow-md"
               }`}
             >
               <Video className="h-3.5 w-3.5 text-purple-400" />
@@ -339,7 +419,7 @@ export default function RecruiterWebDashboard() {
               className={`flex items-center gap-2 rounded-xl px-4 py-2.5 text-xs font-bold transition ${
                 activeTab === "analytics"
                   ? "bg-primary text-white shadow-sm"
-                  : "bg-card border border-border text-foreground/70 hover:text-foreground hover:bg-muted"
+                  : "bg-card/75 text-foreground/75 shadow-[0_1px_2px_rgba(0,0,0,0.12)] hover:bg-card hover:text-foreground hover:shadow-md"
               }`}
             >
               <TrendingUp className="h-3.5 w-3.5 text-emerald-400" />
@@ -347,17 +427,28 @@ export default function RecruiterWebDashboard() {
             </button>
           </div>
 
-          <div className="flex items-center gap-3">
+          <div className="hidden lg:flex items-center gap-3 pb-2">
             <span className="text-xs font-medium text-foreground/50">
               Showing {filteredApps.length} candidates
             </span>
+            <button
+              onClick={() => {
+                base44.resetDemoData();
+                loadData();
+                showToast("Refreshed all 25 sample candidates!");
+              }}
+              className="text-[11px] font-bold text-primary hover:underline cursor-pointer"
+              title="Reset all 25 sample candidates"
+            >
+              · Reload 25 Candidates
+            </button>
           </div>
         </div>
 
         {/* 4 Metric Cards */}
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+        <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">
           {/* Card 1: Open Vacancies */}
-          <div className="rounded-2xl border border-border bg-card p-5 shadow-sm hover:border-primary/40 transition">
+          <div className="hr-metric rounded-2xl bg-card p-5">
             <div className="flex items-center justify-between">
               <span className="text-xs font-bold uppercase tracking-wider text-foreground/50">Active Vacancies</span>
               <div className="flex h-8 w-8 items-center justify-center rounded-xl bg-primary/10 text-primary">
@@ -373,7 +464,7 @@ export default function RecruiterWebDashboard() {
           </div>
 
           {/* Card 2: Total Applicants */}
-          <div className="rounded-2xl border border-border bg-card p-5 shadow-sm hover:border-primary/40 transition">
+          <div className="hr-metric rounded-2xl bg-card p-5">
             <div className="flex items-center justify-between">
               <span className="text-xs font-bold uppercase tracking-wider text-foreground/50">Total Applicants</span>
               <div className="flex h-8 w-8 items-center justify-center rounded-xl bg-emerald-500/10 text-emerald-500">
@@ -389,7 +480,7 @@ export default function RecruiterWebDashboard() {
           </div>
 
           {/* Card 3: 60s Video Pitches */}
-          <div className="rounded-2xl border border-border bg-card p-5 shadow-sm hover:border-primary/40 transition">
+          <div className="hr-metric rounded-2xl bg-card p-5">
             <div className="flex items-center justify-between">
               <span className="text-xs font-bold uppercase tracking-wider text-foreground/50">Video Pitches</span>
               <div className="flex h-8 w-8 items-center justify-center rounded-xl bg-purple-500/10 text-purple-500">
@@ -405,7 +496,7 @@ export default function RecruiterWebDashboard() {
           </div>
 
           {/* Card 4: 48h Response Clock */}
-          <div className="rounded-2xl border border-border bg-card p-5 shadow-sm hover:border-primary/40 transition">
+          <div className="hr-metric rounded-2xl bg-card p-5">
             <div className="flex items-center justify-between">
               <span className="text-xs font-bold uppercase tracking-wider text-foreground/50">48h Clock Due</span>
               <div className="flex h-8 w-8 items-center justify-center rounded-xl bg-amber-500/10 text-amber-500">
@@ -425,7 +516,7 @@ export default function RecruiterWebDashboard() {
         {activeTab === "pipeline" && (
           <div className="space-y-4">
             {/* Filter and Search Toolbar */}
-            <div className="rounded-2xl border border-border bg-card p-4 flex flex-col md:flex-row items-stretch md:items-center justify-between gap-4">
+            <div className="pipeline-toolbar rounded-2xl bg-card p-3 flex flex-col md:flex-row items-stretch md:items-center justify-between gap-3">
               {/* Search Bar */}
               <div className="relative flex-1">
                 <Search className="absolute left-3.5 top-1/2 -translate-y-1/2 h-4 w-4 text-foreground/40" />
@@ -434,7 +525,7 @@ export default function RecruiterWebDashboard() {
                   placeholder="Search candidate name, role, or skills (e.g. React, ATS, Design)..."
                   value={searchQuery}
                   onChange={(e) => setSearchQuery(e.target.value)}
-                  className="h-10 w-full rounded-xl border border-input bg-background pl-10 pr-4 text-xs font-medium text-foreground outline-none focus:border-primary"
+                  className="h-11 w-full rounded-xl bg-muted/55 pl-10 pr-4 text-xs font-medium text-foreground outline-none transition focus:bg-background focus:ring-2 focus:ring-primary/15"
                 />
               </div>
 
@@ -444,7 +535,7 @@ export default function RecruiterWebDashboard() {
                 <select
                   value={jobFilter}
                   onChange={(e) => setJobFilter(e.target.value)}
-                  className="h-10 rounded-xl border border-input bg-background px-3 text-xs font-medium text-foreground outline-none"
+                  className="h-11 rounded-xl bg-muted/55 px-3 text-xs font-medium text-foreground outline-none transition hover:bg-muted focus:ring-2 focus:ring-primary/15"
                 >
                   <option value="all">All Vacancies</option>
                   {vacancies.map((j) => (
@@ -458,7 +549,7 @@ export default function RecruiterWebDashboard() {
                 <select
                   value={sortBy}
                   onChange={(e) => setSortBy(e.target.value)}
-                  className="h-10 rounded-xl border border-input bg-background px-3 text-xs font-medium text-foreground outline-none"
+                  className="h-11 rounded-xl bg-muted/55 px-3 text-xs font-medium text-foreground outline-none transition hover:bg-muted focus:ring-2 focus:ring-primary/15"
                 >
                   <option value="match">Sort: Match Score</option>
                   <option value="clock">Sort: 48h Urgency</option>
@@ -483,7 +574,7 @@ export default function RecruiterWebDashboard() {
                   className={`flex items-center gap-1.5 shrink-0 rounded-full px-3.5 py-1.5 text-xs font-bold transition ${
                     statusFilter === st.key
                       ? "bg-primary text-white"
-                      : "bg-card border border-border text-foreground/70 hover:bg-muted"
+                      : "bg-transparent text-foreground/60 hover:bg-card hover:text-foreground"
                   }`}
                 >
                   <span>{st.label}</span>
@@ -496,12 +587,12 @@ export default function RecruiterWebDashboard() {
               ))}
             </div>
 
-            {/* Desktop Table of Candidates */}
-            <div className="rounded-2xl border border-border bg-card overflow-hidden shadow-sm">
-              <div className="overflow-x-auto">
+            {/* Desktop Table of Candidates with Smooth Scrolling & Sticky Header */}
+            <div className="candidate-list overflow-hidden rounded-2xl bg-card">
+              <div className="overflow-x-auto max-h-[680px] overflow-y-auto scroll-smooth">
                 <table className="w-full text-left border-collapse">
-                  <thead>
-                    <tr className="border-b border-border bg-muted/40 text-[11px] font-extrabold uppercase tracking-wider text-foreground/50">
+                  <thead className="sticky top-0 z-20 bg-card/95 backdrop-blur-md border-b border-border shadow-xs">
+                    <tr className="bg-muted/60 text-[11px] font-extrabold uppercase tracking-wider text-foreground/60">
                       <th className="py-3.5 px-5">Candidate</th>
                       <th className="py-3.5 px-4">Applied Role</th>
                       <th className="py-3.5 px-4">Match Score</th>
@@ -523,7 +614,9 @@ export default function RecruiterWebDashboard() {
                         const clock = getClockStatus(app.applied_at);
                         const candidateName = app.candidate_name || app.applicant_name || "Applicant";
                         return (
-                          <tr key={app.id} className="hover:bg-muted/30 transition">
+                          <tr key={app.id} className={`candidate-row relative transition hover:bg-primary/[0.035] ${
+                            statusMenuId === app.id ? "z-40" : "z-0"
+                          }`}>
                             {/* Candidate Profile */}
                             <td className="py-4 px-5">
                               <div className="flex items-center gap-3">
@@ -553,9 +646,9 @@ export default function RecruiterWebDashboard() {
 
                             {/* Match Score */}
                             <td className="py-4 px-4">
-                              <div className="inline-flex items-center gap-1.5 rounded-full bg-emerald-500/10 px-2.5 py-1 text-xs font-extrabold text-emerald-600">
-                                <Sparkles className="h-3 w-3 text-emerald-500" />
-                                <span>{app.match_score || 92}% Match</span>
+                              <div className="inline-flex min-w-[96px] flex-col items-center justify-center rounded-full bg-emerald-500/10 px-2.5 py-1 text-xs font-extrabold leading-tight text-emerald-600">
+                                <span>{app.match_score || 92}%</span>
+                                <span>Match</span>
                               </div>
                             </td>
 
@@ -567,22 +660,40 @@ export default function RecruiterWebDashboard() {
                               </span>
                             </td>
 
-                            {/* Pitch Video & Resume Buttons */}
+                            {/* Pitch Video & Resume Buttons with Active Highlighting & Exclusive Toggle */}
                             <td className="py-4 px-4">
                               <div className="flex items-center gap-2">
                                 <button
-                                  onClick={() => setVideoModalApp(app)}
-                                  className="flex items-center gap-1.5 rounded-lg border border-primary/30 bg-primary/10 px-2.5 py-1 text-xs font-bold text-primary hover:bg-primary hover:text-white transition press"
-                                  title="Watch 60s Video Pitch"
+                                  type="button"
+                                  onClick={() => handleTogglePreview("video", app)}
+                                  className={`flex items-center gap-1.5 rounded-lg border px-2.5 py-1 text-xs font-bold transition press ${
+                                    previewType === "video" && previewApp?.id === app.id
+                                      ? "border-primary bg-primary text-white shadow-sm ring-2 ring-primary/30"
+                                      : "border-primary/30 bg-primary/10 text-primary hover:bg-primary hover:text-white"
+                                  }`}
+                                  title={
+                                    previewType === "video" && previewApp?.id === app.id
+                                      ? "Close Video Pitch"
+                                      : "Watch 60s Video Pitch"
+                                  }
                                 >
                                   <Play className="h-3 w-3 fill-current" />
                                   <span>Pitch</span>
                                 </button>
 
                                 <button
-                                  onClick={() => setResumeModalApp(app)}
-                                  className="flex items-center gap-1.5 rounded-lg border border-border bg-background px-2.5 py-1 text-xs font-bold text-foreground/70 hover:border-primary/50 transition press"
-                                  title="View Full CV"
+                                  type="button"
+                                  onClick={() => handleTogglePreview("cv", app)}
+                                  className={`flex items-center gap-1.5 rounded-lg border px-2.5 py-1 text-xs font-bold transition press ${
+                                    previewType === "cv" && previewApp?.id === app.id
+                                      ? "border-primary bg-primary text-white shadow-sm ring-2 ring-primary/30"
+                                      : "border-border bg-background text-foreground/70 hover:border-primary/50 hover:text-primary"
+                                  }`}
+                                  title={
+                                    previewType === "cv" && previewApp?.id === app.id
+                                      ? "Close CV Preview"
+                                      : "View Full CV"
+                                  }
                                 >
                                   <FileText className="h-3 w-3 text-foreground/50" />
                                   <span>CV</span>
@@ -591,24 +702,59 @@ export default function RecruiterWebDashboard() {
                             </td>
 
                             {/* Stage Selector */}
-                            <td className="py-4 px-4">
-                              <select
-                                value={app.status || "applied"}
-                                onChange={(e) => handleStatusChange(app.id, e.target.value)}
-                                className={`rounded-lg border px-2.5 py-1 text-xs font-bold capitalize outline-none transition ${
-                                  app.status === "shortlisted" ? "border-emerald-500/40 bg-emerald-500/10 text-emerald-600" :
-                                  app.status === "interview" ? "border-purple-500/40 bg-purple-500/10 text-purple-600" :
-                                  app.status === "offered" ? "border-primary/40 bg-primary/10 text-primary" :
-                                  app.status === "rejected" ? "border-destructive/40 bg-destructive/10 text-destructive" :
-                                  "border-amber-500/40 bg-amber-500/10 text-amber-600"
-                                }`}
-                              >
-                                <option value="applied">Applied (Pending)</option>
-                                <option value="shortlisted">Shortlisted</option>
-                                <option value="interview">Interview</option>
-                                <option value="offered">Offer Made</option>
-                                <option value="rejected">Declined</option>
-                              </select>
+                            <td className={`relative py-4 px-4 ${statusMenuId === app.id ? "z-40" : "z-0"}`}>
+                              <div className="relative inline-block">
+                                <button
+                                  type="button"
+                                  onClick={() => setStatusMenuId((openId) => openId === app.id ? null : app.id)}
+                                  className={`inline-flex min-w-[158px] items-center justify-between gap-3 rounded-xl border px-3 py-1.5 text-left text-xs font-bold transition ${
+                                    app.status === "shortlisted" ? "border-emerald-500/35 bg-emerald-500/10 text-emerald-500 hover:bg-emerald-500/15" :
+                                    app.status === "interview" ? "border-purple-500/35 bg-purple-500/10 text-purple-500 hover:bg-purple-500/15" :
+                                    app.status === "offered" ? "border-primary/35 bg-primary/10 text-primary hover:bg-primary/15" :
+                                    app.status === "rejected" ? "border-destructive/35 bg-destructive/10 text-destructive hover:bg-destructive/15" :
+                                    "border-amber-500/35 bg-amber-500/10 text-amber-500 hover:bg-amber-500/15"
+                                  }`}
+                                  aria-haspopup="listbox"
+                                  aria-expanded={statusMenuId === app.id}
+                                >
+                                  <span>{
+                                    app.status === "shortlisted" ? "Shortlisted" :
+                                    app.status === "interview" ? "Interview" :
+                                    app.status === "offered" ? "Offer Made" :
+                                    app.status === "rejected" ? "Declined" : "Applied (Pending)"
+                                  }</span>
+                                  <ChevronDown className={`h-3.5 w-3.5 transition-transform ${statusMenuId === app.id ? "rotate-180" : ""}`} />
+                                </button>
+
+                                {statusMenuId === app.id && (
+                                  <div className="status-menu absolute left-0 top-[calc(100%+8px)] z-30 w-48 overflow-hidden rounded-xl p-1.5 shadow-2xl" role="listbox">
+                                    {[
+                                      ["applied", "Applied (Pending)", "text-amber-400"],
+                                      ["shortlisted", "Shortlisted", "text-emerald-400"],
+                                      ["interview", "Interview", "text-purple-400"],
+                                      ["offered", "Offer made", "text-primary"],
+                                      ["rejected", "Declined", "text-rose-400"],
+                                    ].map(([value, label, color]) => (
+                                      <button
+                                        key={value}
+                                        type="button"
+                                        role="option"
+                                        aria-selected={(app.status || "applied") === value}
+                                        onClick={() => {
+                                          handleStatusChange(app.id, value);
+                                          setStatusMenuId(null);
+                                        }}
+                                        className={`flex w-full items-center justify-between rounded-lg px-3 py-2 text-left text-xs font-semibold text-foreground/75 transition hover:bg-white/10 hover:text-white ${
+                                          (app.status || "applied") === value ? "bg-white/[0.07]" : ""
+                                        }`}
+                                      >
+                                        <span>{label}</span>
+                                        {(app.status || "applied") === value && <span className={color}>Current</span>}
+                                      </button>
+                                    ))}
+                                  </div>
+                                )}
+                              </div>
                             </td>
 
                             {/* Action Buttons */}
@@ -664,7 +810,7 @@ export default function RecruiterWebDashboard() {
                 return (
                   <div
                     key={job.id}
-                    className="rounded-2xl border border-border bg-card p-5 space-y-4 shadow-sm hover:border-primary/50 transition flex flex-col justify-between"
+                    className="rounded-2xl bg-card p-5 space-y-4 shadow-[0_8px_24px_rgba(0,0,0,0.10)] transition hover:-translate-y-1 hover:shadow-[0_14px_32px_rgba(0,0,0,0.16)] flex flex-col justify-between"
                   >
                     <div className="space-y-3">
                       <div className="flex items-start justify-between">
@@ -696,7 +842,7 @@ export default function RecruiterWebDashboard() {
                       </p>
                     </div>
 
-                    <div className="border-t border-border pt-3 space-y-3">
+                    <div className="pt-3 space-y-3">
                       <div className="flex items-center justify-between text-xs font-semibold">
                         <span className="text-foreground/60">{count} Applicants</span>
                         <span className="text-purple-500 flex items-center gap-1">
@@ -708,7 +854,7 @@ export default function RecruiterWebDashboard() {
                       <div className="flex items-center justify-between pt-1">
                         <button
                           onClick={() => handleToggleJob(job.id, job.is_active)}
-                          className="flex items-center gap-1.5 text-xs font-semibold text-foreground/60 hover:text-primary transition"
+                          className="flex items-center gap-1.5 rounded-lg bg-muted/70 px-3 py-2 text-xs font-semibold text-foreground/70 hover:bg-primary/10 hover:text-primary transition press"
                         >
                           {job.is_active ? (
                             <>
@@ -728,7 +874,7 @@ export default function RecruiterWebDashboard() {
                             setJobFilter(job.id);
                             setActiveTab("pipeline");
                           }}
-                          className="text-xs font-bold text-primary hover:underline flex items-center gap-1"
+                          className="flex items-center gap-1 rounded-lg bg-primary/10 px-3 py-2 text-xs font-bold text-primary hover:bg-primary hover:text-white transition press"
                         >
                           <span>Review Pipeline</span>
                           <ArrowUpRight className="h-3.5 w-3.5" />
@@ -758,7 +904,7 @@ export default function RecruiterWebDashboard() {
             {currentTheaterApp ? (
               <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
                 {/* Left 2 Cols: Theater Player */}
-                <div className="lg:col-span-2 rounded-3xl border border-border bg-card p-6 space-y-4 shadow-sm">
+                <div className="lg:col-span-2 rounded-3xl bg-card p-6 space-y-4 shadow-[0_10px_28px_rgba(0,0,0,0.12)]">
                   <div className="flex items-center justify-between">
                     <div>
                       <h4 className="font-heading text-lg font-bold text-foreground">
@@ -788,7 +934,7 @@ export default function RecruiterWebDashboard() {
                   </div>
 
                   {/* Playback & Quick Decision Bar */}
-                  <div className="flex flex-wrap items-center justify-between gap-3 pt-2 border-t border-border">
+                  <div className="flex flex-wrap items-center justify-between gap-3 pt-2">
                     <div className="flex items-center gap-2">
                       <button
                         onClick={() => handleStatusChange(currentTheaterApp.id, "shortlisted")}
@@ -808,7 +954,7 @@ export default function RecruiterWebDashboard() {
 
                       <button
                         onClick={() => handleStatusChange(currentTheaterApp.id, "rejected")}
-                        className="flex items-center gap-1.5 rounded-xl border border-border px-3 py-2 text-xs font-bold text-foreground/60 hover:text-destructive hover:border-destructive transition press"
+                        className="flex items-center gap-1.5 rounded-xl bg-muted/75 px-3 py-2 text-xs font-bold text-foreground/65 hover:bg-destructive/10 hover:text-destructive transition press"
                       >
                         <ThumbsDown className="h-3.5 w-3.5" />
                         <span>Pass</span>
@@ -820,7 +966,7 @@ export default function RecruiterWebDashboard() {
                       <button
                         disabled={theaterActiveIndex === 0}
                         onClick={() => setTheaterActiveIndex((prev) => Math.max(0, prev - 1))}
-                        className="rounded-xl border border-border bg-card px-3 py-2 text-xs font-bold text-foreground/70 disabled:opacity-40 hover:bg-muted transition"
+                        className="rounded-xl bg-muted/75 px-3 py-2 text-xs font-bold text-foreground/75 shadow-sm disabled:opacity-40 hover:bg-muted transition press"
                       >
                         ← Previous
                       </button>
@@ -830,7 +976,7 @@ export default function RecruiterWebDashboard() {
                       <button
                         disabled={theaterActiveIndex >= videoApps.length - 1}
                         onClick={() => setTheaterActiveIndex((prev) => Math.min(videoApps.length - 1, prev + 1))}
-                        className="rounded-xl border border-border bg-card px-3 py-2 text-xs font-bold text-foreground/70 disabled:opacity-40 hover:bg-muted transition"
+                        className="rounded-xl bg-muted/75 px-3 py-2 text-xs font-bold text-foreground/75 shadow-sm disabled:opacity-40 hover:bg-muted transition press"
                       >
                         Next →
                       </button>
@@ -839,7 +985,7 @@ export default function RecruiterWebDashboard() {
                 </div>
 
                 {/* Right Col: Candidate Rubric & Notes */}
-                <div className="rounded-3xl border border-border bg-card p-6 space-y-4 shadow-sm flex flex-col justify-between">
+                <div className="rounded-3xl bg-card p-6 space-y-4 shadow-[0_10px_28px_rgba(0,0,0,0.12)] flex flex-col justify-between">
                   <div className="space-y-4">
                     <h4 className="font-heading text-sm font-bold uppercase tracking-wider text-foreground/70">
                       Recruiter Evaluation
@@ -900,7 +1046,7 @@ export default function RecruiterWebDashboard() {
                 </div>
               </div>
             ) : (
-              <div className="rounded-2xl border border-dashed border-border p-12 text-center text-foreground/50">
+              <div className="rounded-2xl bg-card/65 p-12 text-center text-foreground/50 shadow-sm">
                 No video pitches uploaded yet.
               </div>
             )}
@@ -916,19 +1062,19 @@ export default function RecruiterWebDashboard() {
             </div>
 
             <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
-              <div className="rounded-2xl border border-border bg-card p-5 space-y-2">
+              <div className="rounded-2xl bg-card p-5 space-y-2 shadow-[0_8px_24px_rgba(0,0,0,0.10)]">
                 <span className="text-xs font-bold uppercase tracking-wider text-foreground/50">Avg Time to Response</span>
                 <p className="font-heading text-2xl font-black text-primary">18.4 Hours</p>
                 <p className="text-xs text-foreground/60">Well ahead of the 48-hour deadline</p>
               </div>
 
-              <div className="rounded-2xl border border-border bg-card p-5 space-y-2">
+              <div className="rounded-2xl bg-card p-5 space-y-2 shadow-[0_8px_24px_rgba(0,0,0,0.10)]">
                 <span className="text-xs font-bold uppercase tracking-wider text-foreground/50">Candidate Satisfaction</span>
                 <p className="font-heading text-2xl font-black text-emerald-500">4.9 / 5.0</p>
                 <p className="text-xs text-foreground/60">Feedback rated for fast recruiter response</p>
               </div>
 
-              <div className="rounded-2xl border border-border bg-card p-5 space-y-2">
+              <div className="rounded-2xl bg-card p-5 space-y-2 shadow-[0_8px_24px_rgba(0,0,0,0.10)]">
                 <span className="text-xs font-bold uppercase tracking-wider text-foreground/50">Interview Conversion</span>
                 <p className="font-heading text-2xl font-black text-purple-500">38%</p>
                 <p className="text-xs text-foreground/60">High signal due to 60s video pitches</p>
@@ -938,76 +1084,197 @@ export default function RecruiterWebDashboard() {
         )}
       </div>
 
-      {/* 1. CANDIDATE VIDEO PITCH POPUP (BACKGROUND SCROLLING ENABLED) */}
-      {videoModalApp && (
+      {/* UNIFIED EXCLUSIVE CANDIDATE PREVIEW POPUP (VIDEO PITCH & CV) WITH SMOOTH TRANSITIONS & BACKGROUND SCROLLING */}
+      {previewApp && (previewType !== null || popupAnimationState !== "closed") && (
         <aside
-          aria-label="Candidate Video Pitch Popup"
+          aria-label={previewType === "video" ? "Candidate Video Pitch Preview" : "Candidate CV Preview"}
           className={`fixed z-50 transition-all duration-300 ease-out pointer-events-auto ${
-            videoPopupMode === "centered"
-              ? "top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 w-[540px] max-w-[calc(100vw-32px)]"
-              : "bottom-6 right-6 md:right-8 w-[430px] max-w-[calc(100vw-32px)]"
+            popupMode === "centered"
+              ? `top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 ${
+                  previewType === "video"
+                    ? "w-[540px] max-w-[calc(100vw-32px)]"
+                    : "w-[760px] max-w-[calc(100vw-32px)] h-[86vh]"
+                }`
+              : `bottom-6 right-6 md:right-8 ${
+                  previewType === "video"
+                    ? "w-[440px] max-w-[calc(100vw-32px)]"
+                    : "w-[660px] max-w-[calc(100vw-32px)] h-[84vh] max-h-[780px]"
+                }`
+          } ${
+            popupAnimationState === "opening"
+              ? "opacity-0 scale-95 translate-y-3 pointer-events-none"
+              : popupAnimationState === "closing"
+              ? "opacity-0 scale-95 translate-y-3 pointer-events-none duration-200 ease-in"
+              : popupAnimationState === "switching"
+              ? "opacity-30 scale-[0.98] duration-150 ease-in"
+              : "opacity-100 scale-100 translate-y-0 pointer-events-auto"
           }`}
         >
-          <div className="rounded-3xl border border-border/90 bg-card/95 backdrop-blur-2xl p-4 shadow-[0_20px_60px_-15px_rgba(0,0,0,0.85)] space-y-3 ring-1 ring-white/10">
-            {/* Top Bar with Candidate Name & Controls */}
-            <div className="flex items-center justify-between border-b border-border/70 pb-2.5">
-              <div className="flex items-center gap-2.5 min-w-0 pr-2">
+          <div className={`preview-surface flex flex-col h-full rounded-[28px] bg-card/98 backdrop-blur-2xl shadow-[0_25px_70px_-15px_rgba(0,0,0,0.62)] overflow-hidden ${
+            previewType === "video" ? "p-4 space-y-3" : ""
+          }`}>
+            {/* Header: Candidate Details, Exclusive Switcher Tabs, Zoom & Controls */}
+            <div className={`flex flex-wrap items-center justify-between gap-2 shrink-0 ${
+              previewType === "video" ? "pb-2.5" : "px-4 py-3 bg-muted/30"
+            }`}>
+              {/* Candidate Info */}
+              <div className="flex items-center gap-2.5 min-w-0 pr-1">
                 <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg brand-gradient text-xs font-black text-white shadow-sm">
-                  {(videoModalApp.candidate_name || videoModalApp.applicant_name || "CA")
+                  {(previewApp.candidate_name || previewApp.applicant_name || "CA")
                     .split(" ")
                     .map((n) => n[0])
                     .join("")}
                 </div>
                 <div className="min-w-0">
                   <h3 className="font-heading text-sm font-bold text-foreground truncate">
-                    {videoModalApp.candidate_name || videoModalApp.applicant_name}
+                    {previewApp.candidate_name || previewApp.applicant_name}
                   </h3>
                   <p className="text-[10px] text-foreground/50 truncate flex items-center gap-1">
-                    <span>{videoModalApp.job_title}</span>
+                    <span>{previewApp.job_title}</span>
                     <span>·</span>
-                    <span className="text-primary font-bold">Video Pitch</span>
+                    <span className="text-primary font-bold">
+                      {previewType === "video" ? "Video Pitch" : "Curriculum Vitae"}
+                    </span>
                   </p>
                 </div>
               </div>
 
-              <div className="flex items-center gap-1 shrink-0">
+              {/* Exclusive Switcher Tabs & Tools */}
+              <div className="flex items-center gap-1.5 shrink-0">
+                {/* Switcher: Pitch <-> CV */}
+                <div className="flex items-center rounded-xl bg-muted/80 p-0.5">
+                  <button
+                    type="button"
+                    onClick={() => handleTogglePreview("video", previewApp)}
+                    className={`flex items-center gap-1 px-2.5 py-1 rounded-lg text-xs font-bold transition press ${
+                      previewType === "video"
+                        ? "brand-gradient text-white shadow-xs"
+                        : "text-foreground/60 hover:text-foreground hover:bg-background/60"
+                    }`}
+                    title="Switch to Video Pitch"
+                  >
+                    <Play className="h-3 w-3 fill-current" />
+                    <span>Pitch</span>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => handleTogglePreview("cv", previewApp)}
+                    className={`flex items-center gap-1 px-2.5 py-1 rounded-lg text-xs font-bold transition press ${
+                      previewType === "cv"
+                        ? "brand-gradient text-white shadow-xs"
+                        : "text-foreground/60 hover:text-foreground hover:bg-background/60"
+                    }`}
+                    title="Switch to CV Preview"
+                  >
+                    <FileText className="h-3 w-3" />
+                    <span>CV</span>
+                  </button>
+                </div>
+
+                {/* CV-Specific Controls: Zoom & Download */}
+                {previewType === "cv" && (
+                  <div className="hidden sm:flex items-center gap-1">
+                    <button
+                      type="button"
+                      onClick={() => setCvZoom((z) => Math.max(70, z - 15))}
+                      className="flex items-center justify-center h-7 w-7 rounded-lg bg-muted/80 text-foreground/70 hover:text-foreground hover:bg-muted transition"
+                      title="Zoom Out"
+                    >
+                      <ZoomOut className="h-3.5 w-3.5" />
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setCvZoom(100)}
+                      className="px-2 py-0.5 text-[11px] font-bold text-foreground/70 rounded-lg bg-muted/80 hover:text-primary transition"
+                      title="Reset Zoom (100%)"
+                    >
+                      {cvZoom}%
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setCvZoom((z) => Math.min(180, z + 15))}
+                      className="flex items-center justify-center h-7 w-7 rounded-lg bg-muted/80 text-foreground/70 hover:text-foreground hover:bg-muted transition"
+                      title="Zoom In"
+                    >
+                      <ZoomIn className="h-3.5 w-3.5" />
+                    </button>
+                    <a
+                      href={resumeUrl}
+                      download={previewApp.resume_name || "Candidate_CV.pdf"}
+                      className="flex items-center gap-1 h-7 px-2 rounded-lg bg-primary/10 text-primary text-[11px] font-bold hover:bg-primary hover:text-white transition press"
+                      title="Download Candidate CV"
+                    >
+                      <Download className="h-3 w-3" />
+                      <span className="hidden md:inline">Download</span>
+                    </a>
+                  </div>
+                )}
+
+                {/* Mode Toggle (Dock / Center) */}
                 <button
                   type="button"
-                  onClick={() => setVideoPopupMode((prev) => (prev === "docked" ? "centered" : "docked"))}
-                  className="rounded-lg p-1 text-foreground/50 hover:text-foreground hover:bg-muted transition"
-                  title={videoPopupMode === "docked" ? "Center Popup" : "Dock to Corner"}
+                  onClick={() => setPopupMode((prev) => (prev === "docked" ? "centered" : "docked"))}
+                  className="rounded-lg p-1.5 text-foreground/50 hover:text-foreground hover:bg-muted transition"
+                  title={popupMode === "docked" ? "Center Popup" : "Dock to Corner"}
                 >
-                  {videoPopupMode === "docked" ? <Maximize2 className="h-3.5 w-3.5" /> : <Minimize2 className="h-3.5 w-3.5" />}
+                  {popupMode === "docked" ? <Maximize2 className="h-3.5 w-3.5" /> : <Minimize2 className="h-3.5 w-3.5" />}
                 </button>
+
+                {/* Close Button */}
                 <button
                   type="button"
-                  onClick={() => setVideoModalApp(null)}
-                  className="rounded-lg p-1 text-foreground/50 hover:text-foreground hover:bg-muted transition"
-                  title="Close Video Pitch"
+                  onClick={closePreview}
+                  className="rounded-lg p-1.5 text-foreground/50 hover:text-foreground hover:bg-muted transition"
+                  title="Close Preview"
                 >
                   <X className="h-4 w-4" />
                 </button>
               </div>
             </div>
 
-            {/* Standard HTML5 Video Player with Controls */}
-            <div className="relative aspect-video w-full rounded-2xl bg-black overflow-hidden shadow-inner ring-1 ring-border/50">
-              <video
-                key={videoModalApp.id}
-                src={videoModalApp.video_pitch_url || videoModalApp.video_url}
-                controls
-                autoPlay
-                playsInline
-                className="h-full w-full object-contain"
-              />
+            {/* Preview Body with Smooth Cross-Fade Transition */}
+            <div className={`transition-opacity duration-200 ease-out ${
+              popupAnimationState === "switching" ? "opacity-0" : "opacity-100"
+            } ${previewType === "cv" ? "flex-1 flex flex-col min-h-0" : ""}`}>
+              {previewType === "video" ? (
+                /* Video Player Container */
+                <div className="relative aspect-video w-full rounded-2xl bg-black overflow-hidden shadow-inner">
+                  <video
+                    key={previewApp.id}
+                    src={previewApp.video_pitch_url || previewApp.video_url}
+                    controls
+                    autoPlay
+                    playsInline
+                    className="h-full w-full object-contain"
+                  />
+                </div>
+              ) : (
+                /* Embedded CV PDF Viewer Container */
+                <div className="flex-1 w-full bg-[#1b1926] overflow-auto relative min-h-[460px]">
+                  <div
+                    className="w-full h-full transition-transform duration-150 origin-top flex justify-center"
+                    style={{ transform: `scale(${cvZoom / 100})`, transformOrigin: "top center" }}
+                  >
+                    <iframe
+                      src={`${resumeUrl}#zoom=${cvZoom}&toolbar=1&navpanes=0`}
+                      title={`${previewApp.candidate_name || "Candidate"} CV`}
+                      className="w-full h-full border-0 min-h-[540px] bg-white/5"
+                    />
+                  </div>
+                </div>
+              )}
             </div>
 
-            {/* Candidate Actions Bar */}
-            <div className="flex items-center justify-between gap-2 pt-1 text-xs">
+            {/* Footer with Candidate Actions & Background Scrolling Hint */}
+            <div className={`flex flex-wrap items-center justify-between gap-2 text-xs shrink-0 ${
+              previewType === "video"
+                ? "pt-1"
+                : "px-4 py-2.5 bg-card"
+            }`}>
               <div className="flex items-center gap-1.5">
                 <button
                   type="button"
-                  onClick={() => handleStatusChange(videoModalApp.id, "shortlisted")}
+                  onClick={() => handleStatusChange(previewApp.id, "shortlisted")}
                   className="rounded-xl bg-emerald-500/15 border border-emerald-500/20 px-3 py-1.5 text-xs font-bold text-emerald-500 hover:bg-emerald-500 hover:text-white transition press"
                 >
                   Shortlist
@@ -1015,8 +1282,8 @@ export default function RecruiterWebDashboard() {
                 <button
                   type="button"
                   onClick={() => {
-                    setInterviewModalApp(videoModalApp);
-                    setVideoModalApp(null);
+                    setInterviewModalApp(previewApp);
+                    closePreview();
                   }}
                   className="rounded-xl brand-gradient px-3 py-1.5 text-xs font-bold text-white shadow-sm hover:opacity-95 transition press"
                 >
@@ -1024,153 +1291,12 @@ export default function RecruiterWebDashboard() {
                 </button>
               </div>
 
-              <span className="text-[10px] text-foreground/40 hidden sm:inline">
-                Scroll pipeline list freely ↓
-              </span>
-            </div>
-          </div>
-        </aside>
-      )}
-
-      {/* 2. CANDIDATE CV PREVIEW POPUP WITH EMBEDDED PDF VIEWER (BACKGROUND SCROLLING ENABLED) */}
-      {resumeModalApp && (
-        <aside
-          aria-label="Candidate CV Preview Popup"
-          className={`fixed z-50 transition-all duration-300 ease-out pointer-events-auto ${
-            cvPopupMode === "centered"
-              ? "top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 w-[760px] max-w-[calc(100vw-32px)] h-[86vh]"
-              : "bottom-6 right-6 md:right-8 w-[640px] max-w-[calc(100vw-32px)] h-[84vh] max-h-[780px]"
-          }`}
-        >
-          <div className="flex flex-col h-full rounded-3xl border border-border/90 bg-card/98 backdrop-blur-2xl shadow-[0_25px_70px_-15px_rgba(0,0,0,0.85)] ring-1 ring-white/10 overflow-hidden">
-            {/* Header with Candidate Name, Zoom Controls, Download, and Close */}
-            <div className="flex flex-wrap items-center justify-between border-b border-border/70 px-4 py-3 bg-muted/30 gap-2 shrink-0">
-              <div className="flex items-center gap-2.5 min-w-0 pr-2">
-                <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg brand-gradient text-xs font-black text-white shadow-sm">
-                  {(resumeModalApp.candidate_name || resumeModalApp.applicant_name || "CA")
-                    .split(" ")
-                    .map((n) => n[0])
-                    .join("")}
-                </div>
-                <div className="min-w-0">
-                  <h3 className="font-heading text-sm font-bold text-foreground truncate">
-                    {resumeModalApp.candidate_name || resumeModalApp.applicant_name}
-                  </h3>
-                  <p className="text-[10px] text-foreground/50 truncate flex items-center gap-1">
-                    <span>{resumeModalApp.job_title}</span>
-                    <span>·</span>
-                    <span className="text-primary font-bold">Curriculum Vitae</span>
-                  </p>
-                </div>
-              </div>
-
-              {/* Interactive Zoom & Download Controls */}
-              <div className="flex items-center gap-1.5">
-                {/* Zoom Out */}
-                <button
-                  type="button"
-                  onClick={() => setCvZoom((z) => Math.max(70, z - 15))}
-                  className="flex items-center justify-center h-7 w-7 rounded-lg border border-border bg-card text-foreground/70 hover:text-foreground hover:bg-muted transition"
-                  title="Zoom Out"
-                >
-                  <ZoomOut className="h-3.5 w-3.5" />
-                </button>
-
-                {/* Current Zoom Percentage / Reset */}
-                <button
-                  type="button"
-                  onClick={() => setCvZoom(100)}
-                  className="px-2 py-0.5 text-[11px] font-bold text-foreground/70 rounded-lg border border-border bg-card hover:text-primary transition"
-                  title="Reset Zoom (100%)"
-                >
-                  {cvZoom}%
-                </button>
-
-                {/* Zoom In */}
-                <button
-                  type="button"
-                  onClick={() => setCvZoom((z) => Math.min(180, z + 15))}
-                  className="flex items-center justify-center h-7 w-7 rounded-lg border border-border bg-card text-foreground/70 hover:text-foreground hover:bg-muted transition"
-                  title="Zoom In"
-                >
-                  <ZoomIn className="h-3.5 w-3.5" />
-                </button>
-
-                {/* Download CV */}
-                <a
-                  href={resumeModalApp.resume_url || `/resumes/${resumeModalApp.resume_name || "sample-cv.pdf"}`}
-                  download={resumeModalApp.resume_name || "Candidate_CV.pdf"}
-                  className="flex items-center gap-1 h-7 px-2.5 rounded-lg border border-primary/30 bg-primary/10 text-primary text-[11px] font-bold hover:bg-primary hover:text-white transition press"
-                  title="Download Candidate CV"
-                >
-                  <Download className="h-3 w-3" />
-                  <span className="hidden sm:inline">Download</span>
-                </a>
-
-                {/* Mode Toggle (Dock / Center) */}
-                <button
-                  type="button"
-                  onClick={() => setCvPopupMode((prev) => (prev === "docked" ? "centered" : "docked"))}
-                  className="flex items-center justify-center h-7 w-7 rounded-lg border border-border bg-card text-foreground/60 hover:text-foreground transition"
-                  title={cvPopupMode === "docked" ? "Center Popup" : "Dock to Side"}
-                >
-                  {cvPopupMode === "docked" ? <Maximize2 className="h-3.5 w-3.5" /> : <Minimize2 className="h-3.5 w-3.5" />}
-                </button>
-
-                {/* Close Button */}
-                <button
-                  type="button"
-                  onClick={() => setResumeModalApp(null)}
-                  className="flex items-center justify-center h-7 w-7 rounded-lg bg-muted text-foreground/70 hover:text-foreground hover:bg-foreground/10 transition ml-1"
-                  title="Close CV Preview"
-                >
-                  <X className="h-4 w-4" />
-                </button>
-              </div>
-            </div>
-
-            {/* Embedded PDF Viewer Component */}
-            <div className="flex-1 w-full bg-[#1b1926] overflow-auto relative">
-              <div
-                className="w-full h-full transition-transform duration-150 origin-top flex justify-center"
-                style={{ transform: `scale(${cvZoom / 100})`, transformOrigin: "top center" }}
-              >
-                <iframe
-                  src={`${resumeModalApp.resume_url || `/resumes/${resumeModalApp.resume_name || "sample-cv.pdf"}`}#zoom=${cvZoom}&toolbar=1&navpanes=0`}
-                  title={`${resumeModalApp.candidate_name || "Candidate"} CV`}
-                  className="w-full h-full border-0 min-h-[580px] bg-white/5"
-                />
-              </div>
-            </div>
-
-            {/* Footer with Candidate Contact & Quick Pipeline Triggers */}
-            <div className="border-t border-border/80 px-4 py-2.5 bg-card flex flex-wrap items-center justify-between gap-2 text-xs shrink-0">
-              <div className="flex items-center gap-2 text-[11px] text-foreground/60">
-                <span className="font-bold text-foreground">{resumeModalApp.candidate_email || "verified@recruvate.com"}</span>
-                <span>·</span>
-                <span>{resumeModalApp.location || "India"}</span>
-                <span>·</span>
-                <span className="text-emerald-500 font-bold">{resumeModalApp.match_score || 94}% Match</span>
-              </div>
-
-              <div className="flex items-center gap-2">
-                <button
-                  type="button"
-                  onClick={() => handleStatusChange(resumeModalApp.id, "shortlisted")}
-                  className="rounded-lg bg-emerald-500/15 border border-emerald-500/20 px-2.5 py-1 text-[11px] font-bold text-emerald-500 hover:bg-emerald-500 hover:text-white transition"
-                >
-                  Shortlist
-                </button>
-                <button
-                  type="button"
-                  onClick={() => {
-                    setInterviewModalApp(resumeModalApp);
-                    setResumeModalApp(null);
-                  }}
-                  className="rounded-lg brand-gradient px-3 py-1 text-[11px] font-bold text-white shadow-sm hover:opacity-95 transition"
-                >
-                  Schedule Interview
-                </button>
+              <div className="text-[10px] text-foreground/45 flex items-center gap-1.5">
+                <span className="hidden sm:inline">
+                  {previewApp.candidate_email || "verified@recruvate.com"}
+                </span>
+                <span className="hidden sm:inline">·</span>
+                <span className="font-semibold text-emerald-500">{previewApp.match_score || 92}% Match</span>
               </div>
             </div>
           </div>
