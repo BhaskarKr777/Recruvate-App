@@ -17,7 +17,6 @@ import {
   PlayCircle,
   Sparkles,
   UserCheck,
-  Smartphone,
   Check,
   MapPin,
   TrendingUp,
@@ -26,11 +25,16 @@ import {
   ThumbsUp,
   ThumbsDown,
   ArrowUpRight,
+  ArrowRight,
+  ArrowLeft,
+  Filter,
   ZoomIn,
   ZoomOut,
   Maximize2,
   Minimize2,
-  ChevronDown
+  ChevronDown,
+  BarChart2,
+  RotateCcw
 } from "lucide-react";
 import BrandMark from "@/components/brand/BrandMark";
 import { base44 } from "@/api/base44Client";
@@ -59,6 +63,10 @@ export default function RecruiterWebDashboard() {
   const [cvZoom, setCvZoom] = useState(100);
   const [postJobModalOpen, setPostJobModalOpen] = useState(false);
   const [interviewModalApp, setInterviewModalApp] = useState(null);
+  const [clockReviewModalOpen, setClockReviewModalOpen] = useState(false);
+  const [clockSearchQuery, setClockSearchQuery] = useState("");
+  const [workspaceMenuOpen, setWorkspaceMenuOpen] = useState(false);
+  const workspaceMenuRef = useRef(null);
   const [toastMessage, setToastMessage] = useState("");
   const [statusMenuId, setStatusMenuId] = useState(null);
 
@@ -115,6 +123,92 @@ export default function RecruiterWebDashboard() {
     });
   };
 
+  // Video Applications for Theater and Swipe Queue
+  const videoApps = useMemo(() => {
+    return applications.filter((a) => a.video_pitch_url || a.video_url);
+  }, [applications]);
+
+  // Swipe Left/Right Gesture States for Video Pitch
+  const [swipeOffset, setSwipeOffset] = useState({ x: 0, y: 0 });
+  const [isSwiping, setIsSwiping] = useState(false);
+  const [swipeAnim, setSwipeAnim] = useState(null); // 'left' | 'right' | null
+  const touchStartRef = useRef({ x: 0, y: 0, time: 0 });
+
+  // Swipe Decision Handler: updates main DB & advances to next candidate
+  const handleSwipeDecision = async (decision) => {
+    if (!previewApp || swipeAnim) return;
+    const currentId = previewApp.id;
+    const candidateName = previewApp.candidate_name || previewApp.applicant_name || "Candidate";
+    const newStatus = decision === "shortlist" ? "shortlisted" : "rejected";
+
+    // 1. Trigger animated exit
+    setSwipeAnim(decision === "shortlist" ? "right" : "left");
+
+    // 2. Immediately update database
+    try {
+      await base44.entities.Application.update(currentId, { status: newStatus });
+      setApplications((prev) =>
+        prev.map((a) => (a.id === currentId ? { ...a, status: newStatus } : a))
+      );
+      showToast(
+        decision === "shortlist"
+          ? `${candidateName} Shortlisted!`
+          : `${candidateName} Declined`
+      );
+    } catch (err) {
+      console.warn("Failed to update status in DB:", err);
+      showToast("Error updating database");
+    }
+
+    // 3. Advance to next video pitch candidate smoothly
+    setTimeout(() => {
+      const currentIndex = videoApps.findIndex((a) => a.id === currentId);
+      const nextCandidate = videoApps[currentIndex + 1] || null;
+
+      setSwipeOffset({ x: 0, y: 0 });
+      setSwipeAnim(null);
+
+      if (nextCandidate) {
+        setPreviewApp(nextCandidate);
+      } else {
+        closePreview();
+        showToast("All candidate video pitches reviewed!");
+      }
+    }, 240);
+  };
+
+  // Touch and Mouse Gesture Handlers
+  const handleTouchStart = (e) => {
+    if (previewType !== "video" || swipeAnim) return;
+    const touch = e.touches ? e.touches[0] : e;
+    touchStartRef.current = { x: touch.clientX, y: touch.clientY, time: Date.now() };
+    setIsSwiping(true);
+  };
+
+  const handleTouchMove = (e) => {
+    if (!isSwiping || previewType !== "video" || swipeAnim) return;
+    const touch = e.touches ? e.touches[0] : e;
+    const dx = touch.clientX - touchStartRef.current.x;
+    const dy = touch.clientY - touchStartRef.current.y;
+    setSwipeOffset({ x: dx, y: dy * 0.15 });
+  };
+
+  const handleTouchEnd = () => {
+    if (!isSwiping || previewType !== "video" || swipeAnim) return;
+    setIsSwiping(false);
+    const dx = swipeOffset.x;
+    const elapsed = Date.now() - touchStartRef.current.time;
+    const isFlick = Math.abs(dx) > 35 && elapsed < 280;
+
+    if (dx > 70 || (isFlick && dx > 0)) {
+      handleSwipeDecision("shortlist");
+    } else if (dx < -70 || (isFlick && dx < 0)) {
+      handleSwipeDecision("decline");
+    } else {
+      setSwipeOffset({ x: 0, y: 0 });
+    }
+  };
+
   // Video Theater State
   const [theaterActiveIndex, setTheaterActiveIndex] = useState(0);
   const [theaterNotes, setTheaterNotes] = useState({});
@@ -151,7 +245,40 @@ export default function RecruiterWebDashboard() {
       const jobsRes = await base44.entities.Job.filter({}, { limit: 50 });
       setVacancies(jobsRes?.items || jobsRes || []);
 
-      const apps = await base44.entities.Application.filter({}, { limit: 100 });
+      let apps = await base44.entities.Application.filter({}, { limit: 100 });
+      // Ensure candidates are assigned to the new Joining Update stage if not yet seeded
+      const hasJoining = (apps || []).some((a) => a.status === "joining" || a.status === "accepted");
+      if (!hasJoining && apps && apps.length > 0) {
+        apps = apps.map((a) => {
+          if (a.id === "app-112") {
+            return {
+              ...a,
+              status: "joining",
+              joining_date: "2026-12-05",
+              joining_status: "Offer Accepted · Background Verification In Progress",
+            };
+          }
+          if (a.id === "app-120") {
+            return {
+              ...a,
+              status: "joining",
+              joining_date: "2026-12-18",
+              joining_status: "Offer Accepted · Pre-boarding documentation complete",
+            };
+          }
+          return a;
+        });
+        base44.entities.Application.update("app-112", {
+          status: "joining",
+          joining_date: "2026-12-05",
+          joining_status: "Offer Accepted · Background Verification In Progress",
+        }).catch(() => {});
+        base44.entities.Application.update("app-120", {
+          status: "joining",
+          joining_date: "2026-12-18",
+          joining_status: "Offer Accepted · Pre-boarding documentation complete",
+        }).catch(() => {});
+      }
       setApplications(apps || []);
     } catch (err) {
       console.warn("Failed to load recruiter data:", err);
@@ -170,7 +297,17 @@ export default function RecruiterWebDashboard() {
       setApplications((prev) =>
         prev.map((a) => (a.id === appId ? { ...a, status: newStatus } : a))
       );
-      showToast(`Candidate status updated to: ${newStatus.toUpperCase()}`);
+      const stageLabel =
+        newStatus === "shortlisted" ? "Shortlisted" :
+        newStatus === "interview" ? "Interview Process" :
+        newStatus === "offered" ? "Offers" :
+        newStatus === "joining" ? "Joining Update" :
+        newStatus === "rejected" ? "Rejected" : "Applied (Pending)";
+      if (newStatus === "rejected") {
+        showToast("Candidate marked as Rejected and removed from active pipeline stages");
+      } else {
+        showToast(`Candidate moved to ${stageLabel} stage`);
+      }
     } catch (err) {
       showToast("Error updating candidate status");
     }
@@ -226,18 +363,45 @@ export default function RecruiterWebDashboard() {
 
   // 48-Hour Clock Calculation
   const getClockStatus = (appliedAt) => {
-    if (!appliedAt) return { label: "On Track", color: "text-emerald-500 bg-emerald-500/10 border-emerald-500/20", urgent: false, hoursLeft: 48 };
+    if (!appliedAt) return { label: "On Track", color: "text-emerald-400 bg-emerald-500/10 border-emerald-500/20", urgent: false, hoursLeft: 48 };
     const elapsedHours = (Date.now() - new Date(appliedAt).getTime()) / (1000 * 60 * 60);
     const remaining = Math.max(0, 48 - elapsedHours);
-    if (remaining <= 0) return { label: "Overdue", color: "text-rose-500 bg-rose-500/10 border-rose-500/20", urgent: true, hoursLeft: 0 };
-    if (remaining <= 12) return { label: `${Math.round(remaining)}h left (Action Needed)`, color: "text-amber-500 bg-amber-500/10 border-amber-500/20", urgent: true, hoursLeft: remaining };
+    if (remaining <= 0) return { label: "Overdue", color: "text-rose-400 bg-rose-500/10 border-rose-500/20", urgent: true, hoursLeft: 0 };
+    if (remaining <= 12) return { label: `${Math.round(remaining)}h left`, color: "text-amber-400 bg-amber-500/10 border-amber-500/20", urgent: true, hoursLeft: remaining };
     return { label: `${Math.round(remaining)}h remaining`, color: "text-primary bg-primary/10 border-primary/20", urgent: false, hoursLeft: remaining };
   };
 
-  // Filtered & Sorted Applications
+  // Dynamic Candidate Stage Counts
+  const tabCounts = useMemo(() => {
+    return {
+      all: applications.length,
+      shortlisted: applications.filter((a) => a.status === "shortlisted").length,
+      interview: applications.filter((a) => a.status === "interview" || a.status === "interviewing" || a.status === "scheduled").length,
+      offered: applications.filter((a) => a.status === "offered" || a.status === "offer_made" || a.status === "offer").length,
+      joining: applications.filter((a) => a.status === "joining" || a.status === "accepted" || a.status === "hired" || a.status === "joined").length,
+    };
+  }, [applications]);
+
+  // Filtered & Sorted Applications according to Active Stage Tab
   const filteredApps = useMemo(() => {
     let list = applications.filter((app) => {
-      const matchesStatus = statusFilter === "all" || app.status === statusFilter;
+      // Stage Filter: map tabs to underlying candidate pipeline statuses
+      let matchesStatus = true;
+      if (statusFilter === "shortlisted") {
+        matchesStatus = app.status === "shortlisted";
+      } else if (statusFilter === "interview") {
+        matchesStatus = app.status === "interview" || app.status === "interviewing" || app.status === "scheduled";
+      } else if (statusFilter === "offered") {
+        matchesStatus = app.status === "offered" || app.status === "offer_made" || app.status === "offer";
+      } else if (statusFilter === "joining") {
+        matchesStatus = app.status === "joining" || app.status === "accepted" || app.status === "hired" || app.status === "joined";
+      } else if (statusFilter === "rejected") {
+        matchesStatus = app.status === "rejected" || app.status === "declined";
+      } else {
+        // "all" - displays all candidates in the candidate pool
+        matchesStatus = true;
+      }
+
       const matchesJob = jobFilter === "all" || app.job_id === jobFilter;
       const candidateName = app.candidate_name || app.applicant_name || "";
       const matchesQuery = !searchQuery ||
@@ -247,25 +411,163 @@ export default function RecruiterWebDashboard() {
       return matchesStatus && matchesJob && matchesQuery;
     });
 
-    if (sortBy === "match") {
-      list.sort((a, b) => (b.match_score || 0) - (a.match_score || 0));
-    } else if (sortBy === "clock") {
-      list.sort((a, b) => {
-        const tA = new Date(a.applied_at || 0).getTime();
-        const tB = new Date(b.applied_at || 0).getTime();
-        return tA - tB;
+    const sortList = (items) => {
+      return [...items].sort((a, b) => {
+        if (sortBy === "clock") {
+          const tA = new Date(a.applied_at || 0).getTime();
+          const tB = new Date(b.applied_at || 0).getTime();
+          return tA - tB;
+        } else if (sortBy === "name") {
+          return (a.candidate_name || "").localeCompare(b.candidate_name || "");
+        }
+        // default: sort by match score descending
+        return (b.match_score || 0) - (a.match_score || 0);
       });
-    } else if (sortBy === "name") {
-      list.sort((a, b) => ((a.candidate_name || "") > (b.candidate_name || "") ? 1 : -1));
+    };
+
+    if (statusFilter === "all") {
+      // Arranged based on pipeline status in exact requested order:
+      // 1st: Shortlisted
+      // 2nd: Interview Process
+      // 3rd: Offers
+      // 4th: Joining Update
+      // 5th: Applied / Pending Initial Review (if any active)
+      // 6th: Rejected Candidates (at the bottom of All Candidates)
+      const shortlisted = sortList(list.filter((a) => a.status === "shortlisted"));
+      const interview = sortList(list.filter((a) => a.status === "interview" || a.status === "interviewing" || a.status === "scheduled"));
+      const offered = sortList(list.filter((a) => a.status === "offered" || a.status === "offer_made" || a.status === "offer"));
+      const joining = sortList(list.filter((a) => a.status === "joining" || a.status === "accepted" || a.status === "hired" || a.status === "joined"));
+      const applied = sortList(list.filter((a) => !a.status || a.status === "applied" || a.status === "pending"));
+      const rejected = sortList(list.filter((a) => a.status === "rejected" || a.status === "declined"));
+
+      const groups = [
+        {
+          key: "shortlisted",
+          label: "Shortlisted",
+          stageNum: "1",
+          hint: "Stage 1 · Review complete & approved",
+          dotColor: "bg-emerald-500",
+          badgeColor: "bg-emerald-500/10 text-emerald-400 border border-emerald-500/20",
+          apps: shortlisted,
+        },
+        {
+          key: "interview",
+          label: "Interview Process",
+          stageNum: "2",
+          hint: "Stage 2 · Interviews ongoing or scheduled",
+          dotColor: "bg-purple-500",
+          badgeColor: "bg-purple-500/10 text-purple-400 border border-purple-500/20",
+          apps: interview,
+        },
+        {
+          key: "offered",
+          label: "Offers",
+          stageNum: "3",
+          hint: "Stage 3 · Job offers extended",
+          dotColor: "bg-primary",
+          badgeColor: "bg-primary/10 text-primary border border-primary/20",
+          apps: offered,
+        },
+        {
+          key: "joining",
+          label: "Joining Update",
+          stageNum: "4",
+          hint: "Stage 4 · Pre-boarding & onboarding track",
+          dotColor: "bg-teal-500",
+          badgeColor: "bg-teal-500/10 text-teal-400 border border-teal-500/20",
+          apps: joining,
+        },
+        ...(applied.length > 0 ? [{
+          key: "applied",
+          label: "Applied / Pending Initial Review",
+          stageNum: "•",
+          hint: "Awaiting initial pitch & CV review",
+          dotColor: "bg-amber-500",
+          badgeColor: "bg-amber-500/10 text-amber-400 border border-amber-500/20",
+          apps: applied,
+        }] : []),
+        {
+          key: "rejected",
+          label: "Rejected Candidates",
+          stageNum: "✕",
+          hint: "Declined / archived from active pipeline",
+          dotColor: "bg-rose-500",
+          badgeColor: "bg-rose-500/10 text-rose-400 border border-rose-500/20",
+          isRejected: true,
+          apps: rejected,
+        },
+      ];
+
+      const flat = [...shortlisted, ...interview, ...offered, ...joining, ...applied, ...rejected];
+      flat.isGrouped = true;
+      flat.groups = groups;
+      return flat;
     }
 
-    return list;
+    const sortedFlat = sortList(list);
+    sortedFlat.isGrouped = false;
+    sortedFlat.groups = [];
+    return sortedFlat;
   }, [applications, statusFilter, jobFilter, searchQuery, sortBy]);
 
-  // Video Applications for Theater
-  const videoApps = useMemo(() => {
-    return applications.filter((a) => a.video_pitch_url || a.video_url);
+  // Click-outside listener for Workspace Dropdown Menu & Candidate Status Dropdowns
+  useEffect(() => {
+    const handleClickOutside = (e) => {
+      if (workspaceMenuRef.current && !workspaceMenuRef.current.contains(e.target)) {
+        setWorkspaceMenuOpen(false);
+      }
+      if (!e.target.closest(".status-menu-container")) {
+        setStatusMenuId(null);
+      }
+    };
+    document.addEventListener("mousedown", handleClickOutside);
+    return () => document.removeEventListener("mousedown", handleClickOutside);
+  }, []);
+
+  // Keyboard listener: Esc closes modals & dropdown, Arrow keys trigger swipe decisions
+  useEffect(() => {
+    const handleKeyDown = (e) => {
+      if (e.key === "Escape") {
+        if (workspaceMenuOpen) setWorkspaceMenuOpen(false);
+        if (clockReviewModalOpen) setClockReviewModalOpen(false);
+        if (statusMenuId) setStatusMenuId(null);
+      }
+      if (previewApp && previewType === "video" && !swipeAnim) {
+        if (e.key === "ArrowRight") {
+          e.preventDefault();
+          handleSwipeDecision("shortlist");
+        } else if (e.key === "ArrowLeft") {
+          e.preventDefault();
+          handleSwipeDecision("decline");
+        }
+      }
+    };
+    window.addEventListener("keydown", handleKeyDown);
+    return () => window.removeEventListener("keydown", handleKeyDown);
+  }, [workspaceMenuOpen, clockReviewModalOpen, previewApp, previewType, swipeAnim, videoApps]);
+
+  // 48h Pending Review Candidates
+  const pending48hApps = useMemo(() => {
+    return applications.filter((a) => a.status === "applied" || a.status === "pending");
   }, [applications]);
+
+  const filtered48hApps = useMemo(() => {
+    let list = pending48hApps;
+    if (clockSearchQuery.trim()) {
+      const q = clockSearchQuery.toLowerCase();
+      list = list.filter((app) => {
+        const name = (app.candidate_name || app.applicant_name || "").toLowerCase();
+        const role = (app.job_title || "").toLowerCase();
+        return name.includes(q) || role.includes(q);
+      });
+    }
+    // Sort by SLA urgency: lowest hours remaining (and overdue) first
+    return [...list].sort((a, b) => {
+      const clockA = getClockStatus(a.applied_at);
+      const clockB = getClockStatus(b.applied_at);
+      return clockA.hoursLeft - clockB.hoursLeft;
+    });
+  }, [pending48hApps, clockSearchQuery]);
 
   const currentTheaterApp = videoApps[theaterActiveIndex] || videoApps[0];
   const availableResumeUrls = [
@@ -278,6 +580,254 @@ export default function RecruiterWebDashboard() {
     ? previewApp.resume_url
     : "/resumes/sample-cv.pdf";
 
+  // Helper to render an aligned candidate row with pipeline actions & dropdown
+  const renderCandidateRow = (app, index, totalInList, isRejectedGroup = false) => {
+    const clock = getClockStatus(app.applied_at);
+    const candidateName = app.candidate_name || app.applicant_name || "Applicant";
+    const isAppRejected = app.status === "rejected" || app.status === "declined" || isRejectedGroup;
+
+    return (
+      <tr
+        key={app.id}
+        className={`candidate-row transition-colors border-b border-border/20 ${
+          isAppRejected
+            ? "bg-rose-500/[0.02] hover:bg-rose-500/[0.05]"
+            : "hover:bg-muted/30"
+        } ${statusMenuId === app.id ? "relative z-40" : ""}`}
+      >
+        {/* Candidate Profile */}
+        <td className="py-2.5 px-3.5 align-middle">
+          <div className="flex items-center gap-2.5">
+            <div
+              className={`flex h-8 w-8 shrink-0 items-center justify-center rounded-lg text-xs font-semibold ${
+                isAppRejected
+                  ? "bg-rose-500/10 text-rose-400 border border-rose-500/25"
+                  : "bg-muted/70 text-foreground/80 border border-border/40"
+              }`}
+            >
+              {candidateName
+                .split(" ")
+                .map((n) => n[0])
+                .join("") || "CA"}
+            </div>
+            <div className="min-w-0">
+              <div className="flex items-center gap-1.5 flex-wrap">
+                <p className={`font-semibold text-xs truncate max-w-[145px] ${isAppRejected ? "text-foreground/80" : "text-foreground"}`}>
+                  {candidateName}
+                </p>
+                {isAppRejected && (
+                  <span className="rounded px-1.5 py-0.2 text-[9px] font-semibold uppercase tracking-wider bg-rose-500/10 border border-rose-500/20 text-rose-400">
+                    Rejected
+                  </span>
+                )}
+              </div>
+              <p className="text-[11px] text-muted-foreground flex items-center gap-1 mt-0.5 truncate font-normal">
+                <MapPin className="h-2.5 w-2.5 shrink-0 text-muted-foreground/70" />
+                <span className="truncate">{app.location || "Mumbai, India"}</span>
+              </p>
+              {(app.status === "joining" || app.status === "accepted" || app.status === "hired") && (
+                <div className="mt-0.5 flex items-center gap-1 text-[10px] font-medium text-teal-400 truncate">
+                  <Calendar className="h-2.5 w-2.5 shrink-0" />
+                  <span className="truncate">Joining: {app.joining_date || "Dec 15"}</span>
+                </div>
+              )}
+            </div>
+          </div>
+        </td>
+
+        {/* Role */}
+        <td className="py-2.5 px-3 align-middle">
+          <p className="font-medium text-foreground text-xs leading-snug line-clamp-2">{app.job_title}</p>
+          <p className="text-[11px] text-muted-foreground mt-0.5 font-normal">{app.department || "Engineering"}</p>
+        </td>
+
+        {/* Match Score */}
+        <td className="py-2.5 px-2 align-middle text-center">
+          <div className="inline-flex items-center gap-1 rounded-md bg-emerald-500/10 border border-emerald-500/20 px-2 py-0.5 text-xs font-semibold text-emerald-400 whitespace-nowrap">
+            <span>{app.match_score || 92}%</span>
+            <span className="text-[10px] text-emerald-500/70 font-normal">Match</span>
+          </div>
+        </td>
+
+        {/* 48h Clock */}
+        <td className="py-2.5 px-2 align-middle whitespace-nowrap">
+          {isAppRejected ? (
+            <span className="inline-flex items-center gap-1 rounded-md border border-border/30 bg-muted/30 px-2 py-0.5 text-xs font-normal text-muted-foreground whitespace-nowrap">
+              <Clock className="h-3 w-3 text-muted-foreground/70" />
+              <span>Closed</span>
+            </span>
+          ) : (
+            <span
+              className={`inline-flex items-center gap-1 rounded-md border px-2 py-0.5 text-xs font-medium whitespace-nowrap ${clock.color}`}
+              title={clock.urgent ? "Action Needed: 48h SLA response due soon" : undefined}
+            >
+              <Clock className="h-3 w-3 shrink-0" />
+              <span>{clock.label}</span>
+            </span>
+          )}
+        </td>
+
+        {/* Pitch Video & Resume Buttons */}
+        <td className="py-2.5 px-2 align-middle whitespace-nowrap">
+          <div className="flex items-center gap-1.5 whitespace-nowrap">
+            <button
+              type="button"
+              onClick={() => handleTogglePreview("video", app)}
+              className={`h-7 rounded-md px-2 text-xs font-medium border transition-colors whitespace-nowrap flex items-center gap-1 ${
+                previewType === "video" && previewApp?.id === app.id
+                  ? "border-primary bg-primary text-white shadow-xs"
+                  : "border-border/40 bg-muted/20 text-foreground/80 hover:bg-muted/50 hover:text-foreground"
+              }`}
+              title={
+                previewType === "video" && previewApp?.id === app.id
+                  ? "Close Video Pitch"
+                  : "Watch 60s Video Pitch"
+              }
+            >
+              <Play className="h-2.5 w-2.5 fill-current" />
+              <span>Pitch</span>
+            </button>
+
+            <button
+              type="button"
+              onClick={() => handleTogglePreview("cv", app)}
+              className={`h-7 rounded-md px-2 text-xs font-medium border transition-colors whitespace-nowrap flex items-center gap-1 ${
+                previewType === "cv" && previewApp?.id === app.id
+                  ? "border-primary bg-primary text-white shadow-xs"
+                  : "border-border/40 bg-muted/20 text-foreground/80 hover:bg-muted/50 hover:text-foreground"
+              }`}
+              title={
+                previewType === "cv" && previewApp?.id === app.id
+                  ? "Close CV Preview"
+                  : "View Full CV"
+              }
+            >
+              <FileText className="h-2.5 w-2.5 text-muted-foreground" />
+              <span>CV</span>
+            </button>
+          </div>
+        </td>
+
+        {/* Stage Selector */}
+        <td className={`py-2.5 px-2 align-middle whitespace-nowrap ${statusMenuId === app.id ? "relative z-50" : ""}`}>
+          <div className="relative inline-block status-menu-container">
+            <button
+              type="button"
+              onClick={(e) => {
+                e.stopPropagation();
+                setStatusMenuId((openId) => openId === app.id ? null : app.id);
+              }}
+              className={`inline-flex h-7 min-w-[124px] items-center justify-between gap-1.5 rounded-md border px-2 text-left text-xs font-medium transition-colors whitespace-nowrap ${
+                app.status === "shortlisted" ? "border-emerald-500/30 bg-emerald-500/10 text-emerald-400 hover:bg-emerald-500/15" :
+                app.status === "interview" ? "border-purple-500/30 bg-purple-500/10 text-purple-400 hover:bg-purple-500/15" :
+                app.status === "offered" ? "border-primary/30 bg-primary/10 text-primary hover:bg-primary/15" :
+                app.status === "joining" ? "border-teal-500/30 bg-teal-500/10 text-teal-400 hover:bg-teal-500/15" :
+                app.status === "rejected" ? "border-rose-500/30 bg-rose-500/10 text-rose-400 hover:bg-rose-500/15" :
+                "border-amber-500/30 bg-amber-500/10 text-amber-400 hover:bg-amber-500/15"
+              }`}
+              aria-haspopup="listbox"
+              aria-expanded={statusMenuId === app.id}
+            >
+              <span className="flex items-center gap-1.5 truncate max-w-[95px]">
+                <span className={`h-1.5 w-1.5 rounded-full shrink-0 ${
+                  app.status === "shortlisted" ? "bg-emerald-400" :
+                  app.status === "interview" ? "bg-purple-400" :
+                  app.status === "offered" ? "bg-primary" :
+                  app.status === "joining" ? "bg-teal-400" :
+                  app.status === "rejected" ? "bg-rose-400" : "bg-amber-400"
+                }`} />
+                <span className="truncate">{
+                  app.status === "shortlisted" ? "Shortlisted" :
+                  app.status === "interview" ? "Interview" :
+                  app.status === "offered" ? "Offers" :
+                  app.status === "joining" ? "Joining" :
+                  app.status === "rejected" ? "Rejected" : "Applied"
+                }</span>
+              </span>
+              <ChevronDown className={`h-3 w-3 shrink-0 text-muted-foreground transition-transform duration-150 ${statusMenuId === app.id ? "rotate-180" : ""}`} />
+            </button>
+
+            {statusMenuId === app.id && (
+              <div
+                className={`status-menu absolute left-0 ${
+                  index >= totalInList - 2 && totalInList > 3
+                    ? "bottom-[calc(100%+6px)] origin-bottom-left"
+                    : "top-[calc(100%+6px)] origin-top-left"
+                } z-50 w-48 overflow-hidden rounded-lg border border-border/40 bg-card p-1 shadow-xl backdrop-blur-xl`}
+                role="listbox"
+              >
+                {[
+                  ["shortlisted", "Shortlisted", "text-emerald-400", "bg-emerald-400"],
+                  ["interview", "Interview Process", "text-purple-400", "bg-purple-400"],
+                  ["offered", "Offers", "text-primary", "bg-primary"],
+                  ["joining", "Joining Update", "text-teal-400", "bg-teal-400"],
+                  ["applied", "Applied (Pending)", "text-amber-400", "bg-amber-400"],
+                  ["rejected", "Rejected", "text-rose-400", "bg-rose-400"],
+                ].map(([value, label, color, dotColor]) => (
+                  <button
+                    key={value}
+                    type="button"
+                    role="option"
+                    aria-selected={(app.status || "applied") === value}
+                    onClick={() => {
+                      handleStatusChange(app.id, value);
+                      setStatusMenuId(null);
+                    }}
+                    className={`flex w-full items-center justify-between rounded-md px-2.5 py-1.5 text-left text-xs font-medium text-foreground/80 transition hover:bg-muted hover:text-foreground ${
+                      (app.status || "applied") === value ? "bg-muted/70 text-foreground" : ""
+                    }`}
+                  >
+                    <span className="flex items-center gap-2">
+                      <span className={`h-1.5 w-1.5 rounded-full ${dotColor}`} />
+                      <span>{label}</span>
+                    </span>
+                    {(app.status || "applied") === value && <span className={`text-[10px] font-semibold ${color}`}>Current</span>}
+                  </button>
+                ))}
+              </div>
+            )}
+          </div>
+        </td>
+
+        {/* Action Buttons */}
+        <td className="py-2.5 px-3.5 align-middle text-right whitespace-nowrap">
+          <div className="flex items-center justify-end gap-1.5 whitespace-nowrap">
+            <button
+              onClick={() => setInterviewModalApp(app)}
+              className="h-7 rounded-md border border-border/40 bg-muted/20 px-2.5 text-xs font-medium text-foreground/80 hover:bg-muted/50 hover:text-foreground transition-colors"
+              title="Schedule Interview"
+            >
+              Schedule
+            </button>
+            <button
+              onClick={() => handleStatusChange(app.id, "shortlisted")}
+              className="h-7 w-7 rounded-md border border-emerald-500/25 bg-emerald-500/10 text-emerald-400 hover:bg-emerald-500/20 flex items-center justify-center transition-colors"
+              title={isAppRejected ? "Restore to Shortlisted" : "Quick Move to Shortlisted"}
+            >
+              <Check className="h-3.5 w-3.5" />
+            </button>
+            {!isAppRejected ? (
+              <button
+                onClick={() => handleStatusChange(app.id, "rejected")}
+                className="h-7 w-7 rounded-md border border-rose-500/25 bg-rose-500/10 text-rose-400 hover:bg-rose-500/20 flex items-center justify-center transition-colors"
+                title="Mark as Rejected"
+              >
+                <X className="h-3.5 w-3.5" />
+              </button>
+            ) : (
+              <span
+                className="h-7 px-2 rounded-md bg-rose-500/10 border border-rose-500/20 text-xs font-medium text-rose-400/80 flex items-center justify-center cursor-default"
+                title="Candidate is currently Rejected"
+              >
+                Declined
+              </span>
+            )}
+          </div>
+        </td>
+      </tr>
+    );
+  };
+
   return (
     <div className="hru-dashboard min-h-screen bg-background text-foreground flex flex-col font-sans selection:bg-primary/20">
       {/* Toast Banner */}
@@ -288,70 +838,22 @@ export default function RecruiterWebDashboard() {
         </div>
       )}
 
-      {/* Top Navbar */}
-      <header className="sticky top-0 z-40 border-b border-border/55 bg-background/90 backdrop-blur-xl">
-        <div className="mx-auto flex h-16 w-full max-w-7xl items-center justify-between px-6">
-          {/* Brand & Portal Badge */}
-          <div className="flex items-center gap-4">
-            <Link to="/landing" className="flex items-center gap-2 press">
-              <BrandMark size="sm" />
-            </Link>
-            <span className="hidden sm:inline-flex items-center gap-1.5 rounded-full bg-primary/10 px-3 py-1 text-[11px] font-extrabold uppercase tracking-wider text-primary">
-              <Building2 className="h-3.5 w-3.5" />
-              <span>HR Web Dashboard</span>
-            </span>
-            <div className="hidden lg:flex items-center text-xs text-foreground/50 border-l border-border pl-4 gap-1.5">
-              <span className="font-semibold text-foreground/80">{currentUser?.company_name || "Recruvate Pan India"}</span>
-              <span>·</span>
-              <span>Talent Acquisition Portal</span>
-            </div>
-          </div>
+      {/* Top Modern Floating Navbar */}
+      <header className="sticky top-4 z-40 mx-auto w-[calc(100%-2rem)] sm:w-[calc(100%-3rem)] max-w-7xl rounded-xl bg-card/80 backdrop-blur-xl px-5 py-3 border border-border/30 shadow-xs transition-all">
+        <div className="flex items-center justify-between">
+          {/* Brand Logo */}
+          <Link to="/landing" className="flex items-center gap-2 press" title="Recruvate Home">
+            <BrandMark size="sm" />
+          </Link>
 
-          {/* 48h Response Clock Health Badge */}
-          <div className="hidden md:flex items-center gap-2 rounded-full bg-emerald-500/10 px-3.5 py-1.5 text-xs font-bold text-emerald-600">
-            <Sparkles className="h-3.5 w-3.5" />
-            <span>48h Clock Compliance: 100% On-Time</span>
-          </div>
-
-          {/* Quick Actions & Profile */}
+          {/* Recruiter Profile */}
           <div className="flex items-center gap-3">
-            <button
-              onClick={() => setPostJobModalOpen(true)}
-              className="flex items-center gap-1.5 rounded-xl brand-gradient px-4 py-2 text-xs font-bold text-white shadow-sm hover:opacity-95 transition press"
-            >
-              <Plus className="h-4 w-4" />
-              <span className="hidden sm:inline">Post Vacancy</span>
-            </button>
-
-            {/* Switch to Mobile View Link */}
-            <Link
-              to="/employer/dashboard"
-              className="flex items-center gap-1.5 rounded-xl border border-border bg-card px-3 py-2 text-xs font-bold text-foreground/80 hover:border-primary/50 hover:text-primary transition press"
-              title="Switch to Mobile App View"
-            >
-              <Smartphone className="h-3.5 w-3.5 text-primary" />
-              <span className="hidden sm:inline">Mobile View</span>
-            </Link>
-
-            {/* Candidate View Link */}
-            <Link
-              to="/"
-              className="flex items-center gap-1.5 rounded-xl border border-border bg-card px-3 py-2 text-xs font-bold text-foreground/80 hover:border-primary/50 hover:text-primary transition press"
-              title="Candidate App Preview"
-            >
-              <UserCheck className="h-3.5 w-3.5 text-foreground/60" />
-              <span className="hidden md:inline">Candidate App</span>
-            </Link>
-
-            {/* Recruiter Avatar */}
-            <div className="flex items-center gap-2 pl-2 border-l border-border">
-              <div className="flex h-9 w-9 items-center justify-center rounded-xl brand-gradient text-xs font-black text-white shadow-sm">
-                PS
-              </div>
-              <div className="hidden xl:block text-left">
-                <p className="text-xs font-bold text-foreground leading-tight">Priya Sharma</p>
-                <p className="text-[10px] text-foreground/50">Lead Recruiter</p>
-              </div>
+            <div className="flex h-8 w-8 items-center justify-center rounded-lg bg-muted/70 border border-border/40 text-xs font-semibold text-foreground/90">
+              PS
+            </div>
+            <div className="text-left">
+              <p className="text-xs font-semibold text-foreground leading-tight">Priya Sharma</p>
+              <p className="text-[11px] text-muted-foreground font-normal">Lead Recruiter</p>
             </div>
           </div>
         </div>
@@ -360,155 +862,254 @@ export default function RecruiterWebDashboard() {
       {/* Main Container */}
       <div className="mx-auto flex w-full max-w-7xl flex-1 flex-col px-6 py-8 space-y-7">
         {/* Navigation Tabs Bar */}
-        <div className="dashboard-intro flex flex-col gap-5 lg:flex-row lg:items-end lg:justify-between">
+        <div className="dashboard-intro relative z-40 flex flex-col gap-5 lg:flex-row lg:items-end lg:justify-between">
           <div className="min-w-0">
-            <div className="mb-3 flex items-center gap-2 text-[11px] font-bold uppercase tracking-[0.16em] text-primary">
-              <span className="h-2 w-2 rounded-full bg-primary animate-pulse" />
+            <div className="mb-2 flex items-center gap-2 text-[11px] font-semibold uppercase tracking-wider text-primary">
+              <span className="h-1.5 w-1.5 rounded-full bg-primary" />
               Talent workspace
             </div>
             <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
               <div>
-                <h1 className="font-heading text-2xl font-black tracking-tight text-foreground sm:text-3xl">Hiring overview</h1>
-                <p className="mt-1 text-sm text-foreground/55">A focused view of your candidate pipeline and next decisions.</p>
+                <h1 className="font-heading text-2xl font-semibold tracking-tight text-foreground sm:text-3xl">Hiring overview</h1>
+                <p className="mt-1 text-xs text-muted-foreground font-normal">A focused view of your candidate pipeline and next decisions.</p>
               </div>
-              <div className="flex items-center gap-2 text-xs font-semibold text-foreground/50 lg:hidden">
-                <span className="h-2 w-2 rounded-full bg-emerald-500" />
+              <div className="flex items-center gap-2 text-xs font-medium text-muted-foreground lg:hidden">
+                <span className="h-1.5 w-1.5 rounded-full bg-emerald-500" />
                 {filteredApps.length} candidates in view
               </div>
             </div>
           </div>
-          <div className="flex items-center gap-2 overflow-x-auto no-scrollbar">
+          {/* SINGLE UNIFIED WORKSPACE MENU BUTTON (Navigation Tabs + Live Metrics combined) */}
+          <div className="relative z-50 shrink-0" ref={workspaceMenuRef}>
             <button
-              onClick={() => setActiveTab("pipeline")}
-              className={`flex items-center gap-2 rounded-xl px-4 py-2.5 text-xs font-bold transition ${
-                activeTab === "pipeline"
-                  ? "bg-primary text-white shadow-sm"
-                  : "bg-card/75 text-foreground/75 shadow-[0_1px_2px_rgba(0,0,0,0.12)] hover:bg-card hover:text-foreground hover:shadow-md"
-              }`}
+              type="button"
+              onClick={() => setWorkspaceMenuOpen((prev) => !prev)}
+              className="group flex items-center gap-3 rounded-lg border border-border/30 bg-card/80 px-3.5 py-2 text-xs font-medium text-foreground shadow-xs transition-all duration-150 hover:bg-card hover:border-border/60 cursor-pointer"
+              aria-expanded={workspaceMenuOpen}
+              title="Workspace Views & Metrics"
             >
-              <Users className="h-3.5 w-3.5" />
-              <span>Candidate Pipeline ({applications.length})</span>
-            </button>
-
-            <button
-              onClick={() => setActiveTab("vacancies")}
-              className={`flex items-center gap-2 rounded-xl px-4 py-2.5 text-xs font-bold transition ${
-                activeTab === "vacancies"
-                  ? "bg-primary text-white shadow-sm"
-                  : "bg-card/75 text-foreground/75 shadow-[0_1px_2px_rgba(0,0,0,0.12)] hover:bg-card hover:text-foreground hover:shadow-md"
-              }`}
-            >
-              <Briefcase className="h-3.5 w-3.5" />
-              <span>Active Vacancies ({vacancies.length})</span>
-            </button>
-
-            <button
-              onClick={() => setActiveTab("theater")}
-              className={`flex items-center gap-2 rounded-xl px-4 py-2.5 text-xs font-bold transition ${
-                activeTab === "theater"
-                  ? "bg-primary text-white shadow-sm"
-                  : "bg-card/75 text-foreground/75 shadow-[0_1px_2px_rgba(0,0,0,0.12)] hover:bg-card hover:text-foreground hover:shadow-md"
-              }`}
-            >
-              <Video className="h-3.5 w-3.5 text-purple-400" />
-              <span>Video Pitch Theater ({videoApps.length})</span>
-            </button>
-
-            <button
-              onClick={() => setActiveTab("analytics")}
-              className={`flex items-center gap-2 rounded-xl px-4 py-2.5 text-xs font-bold transition ${
-                activeTab === "analytics"
-                  ? "bg-primary text-white shadow-sm"
-                  : "bg-card/75 text-foreground/75 shadow-[0_1px_2px_rgba(0,0,0,0.12)] hover:bg-card hover:text-foreground hover:shadow-md"
-              }`}
-            >
-              <TrendingUp className="h-3.5 w-3.5 text-emerald-400" />
-              <span>Hiring Insights</span>
-            </button>
-          </div>
-
-          <div className="hidden lg:flex items-center gap-3 pb-2">
-            <span className="text-xs font-medium text-foreground/50">
-              Showing {filteredApps.length} candidates
-            </span>
-            <button
-              onClick={() => {
-                base44.resetDemoData();
-                loadData();
-                showToast("Refreshed all 25 sample candidates!");
-              }}
-              className="text-[11px] font-bold text-primary hover:underline cursor-pointer"
-              title="Reset all 25 sample candidates"
-            >
-              · Reload 25 Candidates
-            </button>
-          </div>
-        </div>
-
-        {/* 4 Metric Cards */}
-        <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">
-          {/* Card 1: Open Vacancies */}
-          <div className="hr-metric rounded-2xl bg-card p-5">
-            <div className="flex items-center justify-between">
-              <span className="text-xs font-bold uppercase tracking-wider text-foreground/50">Active Vacancies</span>
-              <div className="flex h-8 w-8 items-center justify-center rounded-xl bg-primary/10 text-primary">
-                <Briefcase className="h-4 w-4" />
+              <div className="flex h-7 w-7 items-center justify-center rounded-md bg-muted/60 border border-border/40 text-foreground/80 shrink-0">
+                {activeTab === "pipeline" && <Users className="h-4 w-4" />}
+                {activeTab === "vacancies" && <Briefcase className="h-4 w-4" />}
+                {activeTab === "theater" && <Video className="h-4 w-4" />}
+                {activeTab === "analytics" && <TrendingUp className="h-4 w-4" />}
               </div>
-            </div>
-            <p className="mt-2 font-heading text-3xl font-black text-foreground">
-              {vacancies.filter((v) => v.is_active).length}
-            </p>
-            <p className="mt-1 text-xs text-foreground/60 flex items-center gap-1">
-              <span className="text-emerald-500 font-bold">+2 new</span> roles published this week
-            </p>
-          </div>
 
-          {/* Card 2: Total Applicants */}
-          <div className="hr-metric rounded-2xl bg-card p-5">
-            <div className="flex items-center justify-between">
-              <span className="text-xs font-bold uppercase tracking-wider text-foreground/50">Total Applicants</span>
-              <div className="flex h-8 w-8 items-center justify-center rounded-xl bg-emerald-500/10 text-emerald-500">
-                <Users className="h-4 w-4" />
+              <div className="text-left">
+                <span className="block text-[10px] font-medium uppercase tracking-wider text-muted-foreground">
+                  Workspace View & Metrics
+                </span>
+                <span className="font-heading font-semibold text-xs text-foreground">
+                  {activeTab === "pipeline" && `Candidate Pipeline (${applications.length})`}
+                  {activeTab === "vacancies" && `Active Vacancies (${vacancies.length})`}
+                  {activeTab === "theater" && `Video Pitch Theater (${videoApps.length})`}
+                  {activeTab === "analytics" && "Hiring Insights"}
+                </span>
               </div>
-            </div>
-            <p className="mt-2 font-heading text-3xl font-black text-foreground">
-              {applications.length}
-            </p>
-            <p className="mt-1 text-xs text-foreground/60 flex items-center gap-1">
-              <span className="text-primary font-bold">{applications.filter(a => a.status === 'shortlisted').length} shortlisted</span> for interviews
-            </p>
-          </div>
 
-          {/* Card 3: 60s Video Pitches */}
-          <div className="hr-metric rounded-2xl bg-card p-5">
-            <div className="flex items-center justify-between">
-              <span className="text-xs font-bold uppercase tracking-wider text-foreground/50">Video Pitches</span>
-              <div className="flex h-8 w-8 items-center justify-center rounded-xl bg-purple-500/10 text-purple-500">
-                <Video className="h-4 w-4" />
+              <div className="flex items-center gap-2 pl-2">
+                <span className="rounded-md bg-amber-500/10 border border-amber-500/20 px-2 py-0.5 text-xs font-semibold text-amber-500">
+                  {pending48hApps.length} Due
+                </span>
+                <ChevronDown
+                  className={`h-4 w-4 text-muted-foreground transition-transform duration-150 ${
+                    workspaceMenuOpen ? "rotate-180 text-primary" : "group-hover:translate-y-0.5"
+                  }`}
+                />
               </div>
-            </div>
-            <p className="mt-2 font-heading text-3xl font-black text-foreground">
-              {videoApps.length}
-            </p>
-            <p className="mt-1 text-xs text-foreground/60 flex items-center gap-1">
-              <span className="text-purple-500 font-bold">100% video verified</span> candidate intros
-            </p>
-          </div>
+            </button>
 
-          {/* Card 4: 48h Response Clock */}
-          <div className="hr-metric rounded-2xl bg-card p-5">
-            <div className="flex items-center justify-between">
-              <span className="text-xs font-bold uppercase tracking-wider text-foreground/50">48h Clock Due</span>
-              <div className="flex h-8 w-8 items-center justify-center rounded-xl bg-amber-500/10 text-amber-500">
-                <Clock className="h-4 w-4" />
+            {/* UNIFIED POPUP DROPDOWN (Views, Metrics, and Reload) */}
+            {workspaceMenuOpen && (
+              <div className="absolute right-0 top-full mt-2 z-50 w-84 sm:w-96 rounded-xl bg-card border border-border/40 shadow-xl p-3.5 space-y-3.5 animate-in fade-in slide-in-from-top-1 duration-150">
+                {/* Section 1: Navigation Tabs */}
+                <div>
+                  <div className="mb-2 px-1 text-[10px] font-semibold uppercase tracking-wider text-muted-foreground">
+                    Switch Workspace View
+                  </div>
+                  <div className="space-y-1">
+                    {[
+                      {
+                        key: "pipeline",
+                        label: "Candidate Pipeline",
+                        count: applications.length,
+                        desc: "Review candidates & recruitment stages",
+                        icon: Users,
+                      },
+                      {
+                        key: "vacancies",
+                        label: "Active Vacancies",
+                        count: vacancies.length,
+                        desc: "Manage roles, requisitions & job specs",
+                        icon: Briefcase,
+                      },
+                      {
+                        key: "theater",
+                        label: "Video Pitch Theater",
+                        count: videoApps.length,
+                        desc: "Full-screen candidate video intros",
+                        icon: Video,
+                      },
+                      {
+                        key: "analytics",
+                        label: "Hiring Insights",
+                        count: null,
+                        desc: "SLA compliance, response times & velocity",
+                        icon: TrendingUp,
+                      },
+                    ].map((tab) => {
+                      const Icon = tab.icon;
+                      const isActive = activeTab === tab.key;
+                      return (
+                        <button
+                          key={tab.key}
+                          type="button"
+                          onClick={() => {
+                            setActiveTab(tab.key);
+                            setWorkspaceMenuOpen(false);
+                          }}
+                          className={`w-full flex items-center justify-between p-2 rounded-lg transition-colors text-left ${
+                            isActive
+                              ? "bg-primary text-white shadow-xs font-medium"
+                              : "hover:bg-muted/60 text-foreground/80 font-normal"
+                          }`}
+                        >
+                          <div className="flex items-center gap-2.5 min-w-0">
+                            <div
+                              className={`flex h-7 w-7 shrink-0 items-center justify-center rounded-md ${
+                                isActive ? "bg-white/20 text-white" : "bg-muted text-foreground/70"
+                              }`}
+                            >
+                              <Icon className="h-3.5 w-3.5" />
+                            </div>
+                            <div className="min-w-0">
+                              <p className="text-xs font-medium truncate leading-tight">{tab.label}</p>
+                              <p
+                                className={`text-[11px] truncate ${
+                                  isActive ? "text-white/80" : "text-muted-foreground"
+                                }`}
+                              >
+                                {tab.desc}
+                              </p>
+                            </div>
+                          </div>
+                          {tab.count !== null && (
+                            <span
+                              className={`ml-2 shrink-0 rounded px-1.5 py-0.2 text-[10px] font-semibold ${
+                                isActive ? "bg-white/20 text-white" : "bg-muted text-muted-foreground"
+                              }`}
+                            >
+                              {tab.count}
+                            </span>
+                          )}
+                        </button>
+                      );
+                    })}
+                  </div>
+                </div>
+
+                {/* Section 2: Quick Metrics Summary (Clickable tiles) */}
+                <div>
+                  <div className="mb-2 px-1 text-[10px] font-semibold uppercase tracking-wider text-muted-foreground">
+                    Live Metrics & Actions
+                  </div>
+                  <div className="grid grid-cols-2 gap-2">
+                    {/* Metric 1 */}
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setActiveTab("vacancies");
+                        setWorkspaceMenuOpen(false);
+                      }}
+                      className="flex flex-col p-2.5 rounded-lg bg-muted/30 hover:bg-muted/50 border border-border/20 transition-colors text-left"
+                    >
+                      <span className="text-[10px] font-medium text-muted-foreground uppercase">Vacancies</span>
+                      <span className="font-heading text-lg font-semibold text-foreground mt-0.5">
+                        {vacancies.filter((v) => v.is_active).length} Active
+                      </span>
+                      <span className="text-[10px] text-emerald-400 font-medium mt-0.5">+2 new roles</span>
+                    </button>
+
+                    {/* Metric 2 */}
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setActiveTab("pipeline");
+                        setStatusFilter("all");
+                        setWorkspaceMenuOpen(false);
+                      }}
+                      className="flex flex-col p-2.5 rounded-lg bg-muted/30 hover:bg-muted/50 border border-border/20 transition-colors text-left"
+                    >
+                      <span className="text-[10px] font-medium text-muted-foreground uppercase">Applicants</span>
+                      <span className="font-heading text-lg font-semibold text-foreground mt-0.5">
+                        {applications.length} Total
+                      </span>
+                      <span className="text-[10px] text-primary font-medium mt-0.5">
+                        {applications.filter((a) => a.status === "shortlisted").length} shortlisted
+                      </span>
+                    </button>
+
+                    {/* Metric 3 */}
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setActiveTab("theater");
+                        setWorkspaceMenuOpen(false);
+                      }}
+                      className="flex flex-col p-2.5 rounded-lg bg-muted/30 hover:bg-muted/50 border border-border/20 transition-colors text-left"
+                    >
+                      <span className="text-[10px] font-medium text-muted-foreground uppercase">Pitches</span>
+                      <span className="font-heading text-lg font-semibold text-foreground mt-0.5">
+                        {videoApps.length} Videos
+                      </span>
+                      <span className="text-[10px] text-purple-400 font-medium mt-0.5">100% verified</span>
+                    </button>
+
+                    {/* Metric 4: 48h Clock Due Button */}
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setWorkspaceMenuOpen(false);
+                        setClockReviewModalOpen(true);
+                      }}
+                      className="flex flex-col p-2.5 rounded-lg bg-amber-500/10 hover:bg-amber-500/15 border border-amber-500/20 transition-colors text-left"
+                    >
+                      <span className="text-[10px] font-medium text-amber-500 uppercase flex items-center justify-between">
+                        <span>48h SLA</span>
+                        <Clock className="h-3 w-3 text-amber-500" />
+                      </span>
+                      <span className="font-heading text-lg font-semibold text-amber-500 mt-0.5">
+                        {pending48hApps.length} Due
+                      </span>
+                      <span className="text-[10px] text-amber-400 font-medium mt-0.5 flex items-center gap-0.5">
+                        Review list
+                        <ArrowRight className="h-2.5 w-2.5" />
+                      </span>
+                    </button>
+                  </div>
+                </div>
+
+                {/* Section 3: Reset / Reload Demo Candidates */}
+                <div className="pt-1 flex items-center justify-between text-xs text-muted-foreground">
+                  <span className="text-[11px] text-muted-foreground/70">
+                    {filteredApps.length} candidates in view
+                  </span>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      base44.resetDemoData();
+                      loadData();
+                      showToast("Refreshed all 25 sample candidates!");
+                      setWorkspaceMenuOpen(false);
+                    }}
+                    className="flex items-center gap-1.5 text-[11px] font-medium text-primary hover:underline cursor-pointer"
+                  >
+                    <RotateCcw className="h-3 w-3" />
+                    <span>Reload 25 Demo Candidates</span>
+                  </button>
+                </div>
               </div>
-            </div>
-            <p className="mt-2 font-heading text-3xl font-black text-amber-500">
-              {applications.filter((a) => a.status === "applied" || a.status === "pending").length}
-            </p>
-            <p className="mt-1 text-xs text-foreground/60 flex items-center gap-1">
-              Pending review within the 48h SLA
-            </p>
+            )}
           </div>
         </div>
 
@@ -516,16 +1117,16 @@ export default function RecruiterWebDashboard() {
         {activeTab === "pipeline" && (
           <div className="space-y-4">
             {/* Filter and Search Toolbar */}
-            <div className="pipeline-toolbar rounded-2xl bg-card p-3 flex flex-col md:flex-row items-stretch md:items-center justify-between gap-3">
+            <div className="pipeline-toolbar rounded-xl border border-border/30 bg-card/60 p-2.5 flex flex-col md:flex-row items-stretch md:items-center justify-between gap-2.5">
               {/* Search Bar */}
               <div className="relative flex-1">
-                <Search className="absolute left-3.5 top-1/2 -translate-y-1/2 h-4 w-4 text-foreground/40" />
+                <Search className="pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2 h-3.5 w-3.5 text-muted-foreground" />
                 <input
                   type="text"
                   placeholder="Search candidate name, role, or skills (e.g. React, ATS, Design)..."
                   value={searchQuery}
                   onChange={(e) => setSearchQuery(e.target.value)}
-                  className="h-11 w-full rounded-xl bg-muted/55 pl-10 pr-4 text-xs font-medium text-foreground outline-none transition focus:bg-background focus:ring-2 focus:ring-primary/15"
+                  className="h-9 w-full rounded-lg border border-border/30 bg-muted/30 pl-10 pr-3 text-xs font-normal text-foreground placeholder:text-muted-foreground/60 outline-none transition focus:bg-background focus:border-border/60"
                 />
               </div>
 
@@ -535,7 +1136,7 @@ export default function RecruiterWebDashboard() {
                 <select
                   value={jobFilter}
                   onChange={(e) => setJobFilter(e.target.value)}
-                  className="h-11 rounded-xl bg-muted/55 px-3 text-xs font-medium text-foreground outline-none transition hover:bg-muted focus:ring-2 focus:ring-primary/15"
+                  className="h-9 rounded-lg border border-border/30 bg-muted/30 px-3 text-xs font-normal text-foreground outline-none transition hover:bg-muted/50 focus:border-border/60"
                 >
                   <option value="all">All Vacancies</option>
                   {vacancies.map((j) => (
@@ -549,7 +1150,7 @@ export default function RecruiterWebDashboard() {
                 <select
                   value={sortBy}
                   onChange={(e) => setSortBy(e.target.value)}
-                  className="h-11 rounded-xl bg-muted/55 px-3 text-xs font-medium text-foreground outline-none transition hover:bg-muted focus:ring-2 focus:ring-primary/15"
+                  className="h-9 rounded-lg border border-border/30 bg-muted/30 px-3 text-xs font-normal text-foreground outline-none transition hover:bg-muted/50 focus:border-border/60"
                 >
                   <option value="match">Sort: Match Score</option>
                   <option value="clock">Sort: 48h Urgency</option>
@@ -558,28 +1159,27 @@ export default function RecruiterWebDashboard() {
               </div>
             </div>
 
-            {/* Stage Filter Chips */}
-            <div className="flex items-center gap-2 overflow-x-auto pb-1 no-scrollbar text-xs">
+            {/* Stage Filter Chips - 5 New Pipeline Stages */}
+            <div className="flex items-center gap-1.5 overflow-x-auto pb-1 no-scrollbar text-xs">
               {[
-                { key: "all", label: "All Candidates", count: applications.length },
-                { key: "applied", label: "Pending (48h)", count: applications.filter(a => a.status === 'applied' || a.status === 'pending').length },
-                { key: "shortlisted", label: "Shortlisted", count: applications.filter(a => a.status === 'shortlisted').length },
-                { key: "interview", label: "Interview", count: applications.filter(a => a.status === 'interview').length },
-                { key: "offered", label: "Offered", count: applications.filter(a => a.status === 'offered').length },
-                { key: "rejected", label: "Declined", count: applications.filter(a => a.status === 'rejected').length },
+                { key: "all", label: "All Candidates", count: tabCounts.all },
+                { key: "shortlisted", label: "Shortlisted", count: tabCounts.shortlisted },
+                { key: "interview", label: "Interview Process", count: tabCounts.interview },
+                { key: "offered", label: "Offers", count: tabCounts.offered },
+                { key: "joining", label: "Joining Update", count: tabCounts.joining },
               ].map((st) => (
                 <button
                   key={st.key}
                   onClick={() => setStatusFilter(st.key)}
-                  className={`flex items-center gap-1.5 shrink-0 rounded-full px-3.5 py-1.5 text-xs font-bold transition ${
+                  className={`flex items-center gap-1.5 shrink-0 rounded-lg px-3 py-1.5 text-xs font-medium transition-colors ${
                     statusFilter === st.key
-                      ? "bg-primary text-white"
-                      : "bg-transparent text-foreground/60 hover:bg-card hover:text-foreground"
+                      ? "bg-primary text-white shadow-xs font-medium"
+                      : "bg-card/60 border border-border/30 text-muted-foreground hover:bg-muted/40 hover:text-foreground"
                   }`}
                 >
                   <span>{st.label}</span>
-                  <span className={`rounded-full px-1.5 py-0.2 text-[10px] ${
-                    statusFilter === st.key ? "bg-white/20 text-white" : "bg-muted text-foreground/60"
+                  <span className={`rounded px-1.5 py-0.2 text-[10px] font-semibold ${
+                    statusFilter === st.key ? "bg-white/20 text-white" : "bg-muted text-muted-foreground"
                   }`}>
                     {st.count}
                   </span>
@@ -588,196 +1188,96 @@ export default function RecruiterWebDashboard() {
             </div>
 
             {/* Desktop Table of Candidates with Smooth Scrolling & Sticky Header */}
-            <div className="candidate-list overflow-hidden rounded-2xl bg-card">
-              <div className="overflow-x-auto max-h-[680px] overflow-y-auto scroll-smooth">
-                <table className="w-full text-left border-collapse">
-                  <thead className="sticky top-0 z-20 bg-card/95 backdrop-blur-md border-b border-border shadow-xs">
-                    <tr className="bg-muted/60 text-[11px] font-extrabold uppercase tracking-wider text-foreground/60">
-                      <th className="py-3.5 px-5">Candidate</th>
-                      <th className="py-3.5 px-4">Applied Role</th>
-                      <th className="py-3.5 px-4">Match Score</th>
-                      <th className="py-3.5 px-4">48h Clock SLA</th>
-                      <th className="py-3.5 px-4">Video & CV</th>
-                      <th className="py-3.5 px-4">Pipeline Status</th>
-                      <th className="py-3.5 px-5 text-right">Actions</th>
+            <div className={`candidate-list rounded-xl bg-card shadow-xs border border-border/30 transition-all ${
+              statusMenuId ? "overflow-visible" : "overflow-hidden"
+            }`}>
+              <div className={`transition-all overflow-x-hidden ${
+                filteredApps.length > 7
+                  ? "max-h-[640px] overflow-y-auto scroll-smooth"
+                  : (statusMenuId ? "overflow-visible" : "overflow-hidden")
+              }`}>
+                <table className="w-full text-left border-collapse table-fixed">
+                  <colgroup>
+                    <col className="w-[19%]" />
+                    <col className="w-[20%]" />
+                    <col className="w-[8%]" />
+                    <col className="w-[14%]" />
+                    <col className="w-[13%]" />
+                    <col className="w-[13%]" />
+                    <col className="w-[13%]" />
+                  </colgroup>
+                  <thead className="sticky top-0 z-20 bg-card/95 backdrop-blur-md border-b border-border/30">
+                    <tr className="bg-muted/20 text-[11px] font-medium uppercase tracking-wider text-muted-foreground">
+                      <th className="py-2.5 px-3.5 font-medium">Candidate</th>
+                      <th className="py-2.5 px-3 font-medium">Applied Role</th>
+                      <th className="py-2.5 px-2 text-center font-medium">Match</th>
+                      <th className="py-2.5 px-2 font-medium">48h Clock</th>
+                      <th className="py-2.5 px-2 font-medium">Video & CV</th>
+                      <th className="py-2.5 px-2 font-medium">Pipeline Status</th>
+                      <th className="py-2.5 px-3.5 text-right font-medium">Actions</th>
                     </tr>
                   </thead>
-                  <tbody className="divide-y divide-border/70 text-xs">
+                  <tbody className="divide-y divide-border/20 text-xs">
                     {filteredApps.length === 0 ? (
                       <tr>
-                        <td colSpan={7} className="py-12 text-center text-foreground/50 font-medium">
+                        <td colSpan={7} className="py-12 text-center text-muted-foreground font-normal">
                           No applicants match the current search or filters.
                         </td>
                       </tr>
-                    ) : (
-                      filteredApps.map((app) => {
-                        const clock = getClockStatus(app.applied_at);
-                        const candidateName = app.candidate_name || app.applicant_name || "Applicant";
+                    ) : filteredApps.isGrouped ? (
+                      filteredApps.groups.map((group) => {
+                        const hasSearch = searchQuery.trim().length > 0;
+                        if (hasSearch && group.apps.length === 0) return null;
+
                         return (
-                          <tr key={app.id} className={`candidate-row relative transition hover:bg-primary/[0.035] ${
-                            statusMenuId === app.id ? "z-40" : "z-0"
-                          }`}>
-                            {/* Candidate Profile */}
-                            <td className="py-4 px-5">
-                              <div className="flex items-center gap-3">
-                                <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl brand-gradient text-xs font-black text-white shadow-sm">
-                                  {candidateName
-                                    .split(" ")
-                                    .map((n) => n[0])
-                                    .join("") || "CA"}
-                                </div>
-                                <div>
-                                  <p className="font-heading font-bold text-sm text-foreground">
-                                    {candidateName}
-                                  </p>
-                                  <p className="text-[11px] text-foreground/50 flex items-center gap-1 mt-0.5">
-                                    <MapPin className="h-3 w-3 text-foreground/40" />
-                                    <span>{app.location || "Mumbai, India"}</span>
-                                  </p>
-                                </div>
-                              </div>
-                            </td>
-
-                            {/* Role */}
-                            <td className="py-4 px-4">
-                              <p className="font-bold text-foreground">{app.job_title}</p>
-                              <p className="text-[11px] text-foreground/50">{app.department || "Engineering"}</p>
-                            </td>
-
-                            {/* Match Score */}
-                            <td className="py-4 px-4">
-                              <div className="inline-flex min-w-[96px] flex-col items-center justify-center rounded-full bg-emerald-500/10 px-2.5 py-1 text-xs font-extrabold leading-tight text-emerald-600">
-                                <span>{app.match_score || 92}%</span>
-                                <span>Match</span>
-                              </div>
-                            </td>
-
-                            {/* 48h Clock */}
-                            <td className="py-4 px-4">
-                              <span className={`inline-flex items-center gap-1 rounded-full border px-2.5 py-1 text-[11px] font-bold ${clock.color}`}>
-                                <Clock className="h-3 w-3" />
-                                <span>{clock.label}</span>
-                              </span>
-                            </td>
-
-                            {/* Pitch Video & Resume Buttons with Active Highlighting & Exclusive Toggle */}
-                            <td className="py-4 px-4">
-                              <div className="flex items-center gap-2">
-                                <button
-                                  type="button"
-                                  onClick={() => handleTogglePreview("video", app)}
-                                  className={`flex items-center gap-1.5 rounded-lg border px-2.5 py-1 text-xs font-bold transition press ${
-                                    previewType === "video" && previewApp?.id === app.id
-                                      ? "border-primary bg-primary text-white shadow-sm ring-2 ring-primary/30"
-                                      : "border-primary/30 bg-primary/10 text-primary hover:bg-primary hover:text-white"
-                                  }`}
-                                  title={
-                                    previewType === "video" && previewApp?.id === app.id
-                                      ? "Close Video Pitch"
-                                      : "Watch 60s Video Pitch"
-                                  }
-                                >
-                                  <Play className="h-3 w-3 fill-current" />
-                                  <span>Pitch</span>
-                                </button>
-
-                                <button
-                                  type="button"
-                                  onClick={() => handleTogglePreview("cv", app)}
-                                  className={`flex items-center gap-1.5 rounded-lg border px-2.5 py-1 text-xs font-bold transition press ${
-                                    previewType === "cv" && previewApp?.id === app.id
-                                      ? "border-primary bg-primary text-white shadow-sm ring-2 ring-primary/30"
-                                      : "border-border bg-background text-foreground/70 hover:border-primary/50 hover:text-primary"
-                                  }`}
-                                  title={
-                                    previewType === "cv" && previewApp?.id === app.id
-                                      ? "Close CV Preview"
-                                      : "View Full CV"
-                                  }
-                                >
-                                  <FileText className="h-3 w-3 text-foreground/50" />
-                                  <span>CV</span>
-                                </button>
-                              </div>
-                            </td>
-
-                            {/* Stage Selector */}
-                            <td className={`relative py-4 px-4 ${statusMenuId === app.id ? "z-40" : "z-0"}`}>
-                              <div className="relative inline-block">
-                                <button
-                                  type="button"
-                                  onClick={() => setStatusMenuId((openId) => openId === app.id ? null : app.id)}
-                                  className={`inline-flex min-w-[158px] items-center justify-between gap-3 rounded-xl border px-3 py-1.5 text-left text-xs font-bold transition ${
-                                    app.status === "shortlisted" ? "border-emerald-500/35 bg-emerald-500/10 text-emerald-500 hover:bg-emerald-500/15" :
-                                    app.status === "interview" ? "border-purple-500/35 bg-purple-500/10 text-purple-500 hover:bg-purple-500/15" :
-                                    app.status === "offered" ? "border-primary/35 bg-primary/10 text-primary hover:bg-primary/15" :
-                                    app.status === "rejected" ? "border-destructive/35 bg-destructive/10 text-destructive hover:bg-destructive/15" :
-                                    "border-amber-500/35 bg-amber-500/10 text-amber-500 hover:bg-amber-500/15"
-                                  }`}
-                                  aria-haspopup="listbox"
-                                  aria-expanded={statusMenuId === app.id}
-                                >
-                                  <span>{
-                                    app.status === "shortlisted" ? "Shortlisted" :
-                                    app.status === "interview" ? "Interview" :
-                                    app.status === "offered" ? "Offer Made" :
-                                    app.status === "rejected" ? "Declined" : "Applied (Pending)"
-                                  }</span>
-                                  <ChevronDown className={`h-3.5 w-3.5 transition-transform ${statusMenuId === app.id ? "rotate-180" : ""}`} />
-                                </button>
-
-                                {statusMenuId === app.id && (
-                                  <div className="status-menu absolute left-0 top-[calc(100%+8px)] z-30 w-48 overflow-hidden rounded-xl p-1.5 shadow-2xl" role="listbox">
-                                    {[
-                                      ["applied", "Applied (Pending)", "text-amber-400"],
-                                      ["shortlisted", "Shortlisted", "text-emerald-400"],
-                                      ["interview", "Interview", "text-purple-400"],
-                                      ["offered", "Offer made", "text-primary"],
-                                      ["rejected", "Declined", "text-rose-400"],
-                                    ].map(([value, label, color]) => (
-                                      <button
-                                        key={value}
-                                        type="button"
-                                        role="option"
-                                        aria-selected={(app.status || "applied") === value}
-                                        onClick={() => {
-                                          handleStatusChange(app.id, value);
-                                          setStatusMenuId(null);
-                                        }}
-                                        className={`flex w-full items-center justify-between rounded-lg px-3 py-2 text-left text-xs font-semibold text-foreground/75 transition hover:bg-white/10 hover:text-white ${
-                                          (app.status || "applied") === value ? "bg-white/[0.07]" : ""
-                                        }`}
-                                      >
-                                        <span>{label}</span>
-                                        {(app.status || "applied") === value && <span className={color}>Current</span>}
-                                      </button>
-                                    ))}
+                          <React.Fragment key={`group-fragment-${group.key}`}>
+                            {/* Section Header Row */}
+                            <tr className={group.isRejected ? "bg-rose-950/15 border-y border-rose-500/20" : "bg-muted/15 border-y border-border/20"}>
+                              <td colSpan={7} className="py-2 px-3.5">
+                                <div className="flex items-center justify-between">
+                                  <div className="flex items-center gap-2">
+                                    <span className={`h-1.5 w-1.5 rounded-full ${group.dotColor}`} />
+                                    <span className={`font-semibold text-xs uppercase tracking-wider ${
+                                      group.isRejected ? "text-rose-400" : "text-foreground/90"
+                                    }`}>
+                                      {group.label}
+                                    </span>
+                                    <span className={`rounded px-1.5 py-0.2 text-[10px] font-medium ${group.badgeColor}`}>
+                                      {group.apps.length}
+                                    </span>
                                   </div>
-                                )}
-                              </div>
-                            </td>
+                                  <span className={`text-[11px] font-normal ${
+                                    group.isRejected ? "text-rose-400/60" : "text-muted-foreground/60"
+                                  }`}>
+                                    {group.hint}
+                                  </span>
+                                </div>
+                              </td>
+                            </tr>
 
-                            {/* Action Buttons */}
-                            <td className="py-4 px-5 text-right">
-                              <div className="flex items-center justify-end gap-1.5">
-                                <button
-                                  onClick={() => setInterviewModalApp(app)}
-                                  className="rounded-lg border border-border bg-background px-2.5 py-1 text-xs font-bold text-primary hover:bg-primary hover:text-white transition press"
-                                >
-                                  Schedule
-                                </button>
-                                <button
-                                  onClick={() => handleStatusChange(app.id, "shortlisted")}
-                                  className="rounded-lg bg-emerald-500/10 px-2 py-1 text-xs font-bold text-emerald-600 hover:bg-emerald-500 hover:text-white transition"
-                                  title="Quick Shortlist"
-                                >
-                                  <Check className="h-3.5 w-3.5" />
-                                </button>
-                              </div>
-                            </td>
-                          </tr>
+                            {/* Section Candidates or Empty State */}
+                            {group.apps.length > 0 ? (
+                              group.apps.map((app, idx) =>
+                                renderCandidateRow(app, idx, group.apps.length, group.isRejected)
+                              )
+                            ) : (
+                              <tr className={group.isRejected ? "bg-rose-950/5" : "bg-muted/5"}>
+                                <td colSpan={7} className={`py-2.5 px-3.5 text-center text-xs font-normal ${
+                                  group.isRejected ? "text-rose-400/60" : "text-muted-foreground/60"
+                                }`}>
+                                  {group.isRejected
+                                    ? "No candidates currently in Rejected status. Rejected candidates will appear here at the bottom."
+                                    : `No candidates currently in ${group.label.toLowerCase()} stage.`}
+                                </td>
+                              </tr>
+                            )}
+                          </React.Fragment>
                         );
                       })
+                    ) : (
+                      filteredApps.map((app, index) =>
+                        renderCandidateRow(app, index, filteredApps.length, false)
+                      )
                     )}
                   </tbody>
                 </table>
@@ -791,12 +1291,12 @@ export default function RecruiterWebDashboard() {
           <div className="space-y-4">
             <div className="flex items-center justify-between">
               <div>
-                <h3 className="font-heading text-lg font-bold text-foreground">Open Positions</h3>
-                <p className="text-xs text-foreground/60">Manage your active recruitment drives, edit requirements, and pause hiring.</p>
+                <h3 className="font-heading text-lg font-semibold text-foreground">Open Positions</h3>
+                <p className="text-xs text-muted-foreground">Manage your active recruitment drives, edit requirements, and pause hiring.</p>
               </div>
               <button
                 onClick={() => setPostJobModalOpen(true)}
-                className="flex items-center gap-1.5 rounded-xl brand-gradient px-4 py-2 text-xs font-bold text-white shadow-sm hover:opacity-95 transition press"
+                className="flex items-center gap-1.5 rounded-lg bg-primary hover:bg-primary/90 px-3.5 py-2 text-xs font-medium text-primary-foreground shadow-xs transition-colors"
               >
                 <Plus className="h-4 w-4" />
                 <span>Create New Position</span>
@@ -946,7 +1446,7 @@ export default function RecruiterWebDashboard() {
 
                       <button
                         onClick={() => setInterviewModalApp(currentTheaterApp)}
-                        className="flex items-center gap-1.5 rounded-xl brand-gradient px-4 py-2 text-xs font-bold text-white shadow-sm hover:opacity-95 transition press"
+                        className="flex items-center gap-1.5 rounded-lg bg-primary hover:bg-primary/90 px-3.5 py-2 text-xs font-medium text-primary-foreground shadow-xs transition-colors"
                       >
                         <Calendar className="h-3.5 w-3.5" />
                         <span>Schedule Call</span>
@@ -1032,14 +1532,14 @@ export default function RecruiterWebDashboard() {
                         onChange={(e) =>
                           setTheaterNotes((prev) => ({ ...prev, [currentTheaterApp.id]: e.target.value }))
                         }
-                        className="w-full rounded-xl border border-input bg-background p-3 text-xs outline-none focus:border-primary"
+                        className="w-full rounded-xl border border-white/10 bg-muted/40 text-foreground p-3 text-xs outline-none focus:border-primary/50"
                       />
                     </div>
                   </div>
 
                   <button
                     onClick={() => showToast("Hiring panel notes saved!")}
-                    className="w-full rounded-xl brand-gradient py-2 text-xs font-bold text-white shadow-sm"
+                    className="w-full rounded-lg bg-primary hover:bg-primary/90 py-2 text-xs font-medium text-primary-foreground shadow-xs transition-colors"
                   >
                     Save Notes to Candidate Record
                   </button>
@@ -1062,22 +1562,22 @@ export default function RecruiterWebDashboard() {
             </div>
 
             <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
-              <div className="rounded-2xl bg-card p-5 space-y-2 shadow-[0_8px_24px_rgba(0,0,0,0.10)]">
-                <span className="text-xs font-bold uppercase tracking-wider text-foreground/50">Avg Time to Response</span>
-                <p className="font-heading text-2xl font-black text-primary">18.4 Hours</p>
-                <p className="text-xs text-foreground/60">Well ahead of the 48-hour deadline</p>
+              <div className="rounded-xl bg-card p-4 space-y-1.5 border border-border/30 shadow-xs">
+                <span className="text-[11px] font-medium uppercase tracking-wider text-muted-foreground">Avg Time to Response</span>
+                <p className="font-heading text-2xl font-semibold text-primary">18.4 Hours</p>
+                <p className="text-xs text-muted-foreground font-normal">Well ahead of the 48-hour deadline</p>
               </div>
 
-              <div className="rounded-2xl bg-card p-5 space-y-2 shadow-[0_8px_24px_rgba(0,0,0,0.10)]">
-                <span className="text-xs font-bold uppercase tracking-wider text-foreground/50">Candidate Satisfaction</span>
-                <p className="font-heading text-2xl font-black text-emerald-500">4.9 / 5.0</p>
-                <p className="text-xs text-foreground/60">Feedback rated for fast recruiter response</p>
+              <div className="rounded-xl bg-card p-4 space-y-1.5 border border-border/30 shadow-xs">
+                <span className="text-[11px] font-medium uppercase tracking-wider text-muted-foreground">Candidate Satisfaction</span>
+                <p className="font-heading text-2xl font-semibold text-emerald-400">4.9 / 5.0</p>
+                <p className="text-xs text-muted-foreground font-normal">Feedback rated for fast recruiter response</p>
               </div>
 
-              <div className="rounded-2xl bg-card p-5 space-y-2 shadow-[0_8px_24px_rgba(0,0,0,0.10)]">
-                <span className="text-xs font-bold uppercase tracking-wider text-foreground/50">Interview Conversion</span>
-                <p className="font-heading text-2xl font-black text-purple-500">38%</p>
-                <p className="text-xs text-foreground/60">High signal due to 60s video pitches</p>
+              <div className="rounded-xl bg-card p-4 space-y-1.5 border border-border/30 shadow-xs">
+                <span className="text-[11px] font-medium uppercase tracking-wider text-muted-foreground">Interview Conversion</span>
+                <p className="font-heading text-2xl font-semibold text-purple-400">38%</p>
+                <p className="text-xs text-muted-foreground font-normal">High signal due to 60s video pitches</p>
               </div>
             </div>
           </div>
@@ -1088,7 +1588,7 @@ export default function RecruiterWebDashboard() {
       {previewApp && (previewType !== null || popupAnimationState !== "closed") && (
         <aside
           aria-label={previewType === "video" ? "Candidate Video Pitch Preview" : "Candidate CV Preview"}
-          className={`fixed z-50 transition-all duration-300 ease-out pointer-events-auto ${
+          className={`fixed z-[60] transition-all duration-300 ease-out pointer-events-auto ${
             popupMode === "centered"
               ? `top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 ${
                   previewType === "video"
@@ -1110,29 +1610,53 @@ export default function RecruiterWebDashboard() {
               : "opacity-100 scale-100 translate-y-0 pointer-events-auto"
           }`}
         >
-          <div className={`preview-surface flex flex-col h-full rounded-[28px] bg-card/98 backdrop-blur-2xl shadow-[0_25px_70px_-15px_rgba(0,0,0,0.62)] overflow-hidden ${
-            previewType === "video" ? "p-4 space-y-3" : ""
-          }`}>
+          <div
+            className={`preview-surface flex flex-col h-full rounded-[28px] bg-card/98 border-0 outline-none backdrop-blur-2xl shadow-[0_25px_70px_-15px_rgba(0,0,0,0.62)] overflow-hidden select-none ${
+              previewType === "video" ? "p-4 space-y-3" : ""
+            }`}
+            style={
+              previewType === "video"
+                ? {
+                    transform: `translate3d(${
+                      swipeAnim === "right" ? 520 : swipeAnim === "left" ? -520 : swipeOffset.x
+                    }px, ${swipeOffset.y}px, 0) rotate(${
+                      swipeAnim === "right" ? 18 : swipeAnim === "left" ? -18 : swipeOffset.x * 0.05
+                    }deg)`,
+                    opacity: swipeAnim ? 0 : 1,
+                    transition: isSwiping
+                      ? "none"
+                      : "transform 0.24s cubic-bezier(0.16, 1, 0.3, 1), opacity 0.22s ease-out",
+                  }
+                : undefined
+            }
+            onTouchStart={handleTouchStart}
+            onTouchMove={handleTouchMove}
+            onTouchEnd={handleTouchEnd}
+            onMouseDown={handleTouchStart}
+            onMouseMove={handleTouchMove}
+            onMouseUp={handleTouchEnd}
+            onMouseLeave={handleTouchEnd}
+          >
             {/* Header: Candidate Details, Exclusive Switcher Tabs, Zoom & Controls */}
             <div className={`flex flex-wrap items-center justify-between gap-2 shrink-0 ${
               previewType === "video" ? "pb-2.5" : "px-4 py-3 bg-muted/30"
             }`}>
               {/* Candidate Info */}
               <div className="flex items-center gap-2.5 min-w-0 pr-1">
-                <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg brand-gradient text-xs font-black text-white shadow-sm">
+                <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-muted border border-border/40 text-xs font-semibold text-foreground/80">
                   {(previewApp.candidate_name || previewApp.applicant_name || "CA")
                     .split(" ")
                     .map((n) => n[0])
                     .join("")}
                 </div>
                 <div className="min-w-0">
-                  <h3 className="font-heading text-sm font-bold text-foreground truncate">
+                  <h3 className="font-heading text-sm font-semibold text-foreground truncate">
                     {previewApp.candidate_name || previewApp.applicant_name}
                   </h3>
-                  <p className="text-[10px] text-foreground/50 truncate flex items-center gap-1">
+                  <p className="text-[11px] text-muted-foreground truncate flex items-center gap-1 font-normal">
                     <span>{previewApp.job_title}</span>
                     <span>·</span>
-                    <span className="text-primary font-bold">
+                    <span className="text-primary font-medium">
                       {previewType === "video" ? "Video Pitch" : "Curriculum Vitae"}
                     </span>
                   </p>
@@ -1142,14 +1666,14 @@ export default function RecruiterWebDashboard() {
               {/* Exclusive Switcher Tabs & Tools */}
               <div className="flex items-center gap-1.5 shrink-0">
                 {/* Switcher: Pitch <-> CV */}
-                <div className="flex items-center rounded-xl bg-muted/80 p-0.5">
+                <div className="flex items-center rounded-lg bg-muted/60 border border-border/30 p-0.5">
                   <button
                     type="button"
                     onClick={() => handleTogglePreview("video", previewApp)}
-                    className={`flex items-center gap-1 px-2.5 py-1 rounded-lg text-xs font-bold transition press ${
+                    className={`flex items-center gap-1 px-2.5 py-1 rounded-md text-xs font-medium transition-colors ${
                       previewType === "video"
-                        ? "brand-gradient text-white shadow-xs"
-                        : "text-foreground/60 hover:text-foreground hover:bg-background/60"
+                        ? "bg-primary text-white shadow-xs"
+                        : "text-muted-foreground hover:text-foreground hover:bg-background/60"
                     }`}
                     title="Switch to Video Pitch"
                   >
@@ -1159,10 +1683,10 @@ export default function RecruiterWebDashboard() {
                   <button
                     type="button"
                     onClick={() => handleTogglePreview("cv", previewApp)}
-                    className={`flex items-center gap-1 px-2.5 py-1 rounded-lg text-xs font-bold transition press ${
+                    className={`flex items-center gap-1 px-2.5 py-1 rounded-md text-xs font-medium transition-colors ${
                       previewType === "cv"
-                        ? "brand-gradient text-white shadow-xs"
-                        : "text-foreground/60 hover:text-foreground hover:bg-background/60"
+                        ? "bg-primary text-white shadow-xs"
+                        : "text-muted-foreground hover:text-foreground hover:bg-background/60"
                     }`}
                     title="Switch to CV Preview"
                   >
@@ -1237,16 +1761,40 @@ export default function RecruiterWebDashboard() {
               popupAnimationState === "switching" ? "opacity-0" : "opacity-100"
             } ${previewType === "cv" ? "flex-1 flex flex-col min-h-0" : ""}`}>
               {previewType === "video" ? (
-                /* Video Player Container */
-                <div className="relative aspect-video w-full rounded-2xl bg-black overflow-hidden shadow-inner">
-                  <video
-                    key={previewApp.id}
-                    src={previewApp.video_pitch_url || previewApp.video_url}
-                    controls
-                    autoPlay
-                    playsInline
-                    className="h-full w-full object-contain"
-                  />
+                /* Video Player Container with live swipe decision stamps */
+                <div className="space-y-2 relative">
+                  {/* Swipe Decision Stamp: SHORTLIST */}
+                  {swipeOffset.x > 8 && (
+                    <div
+                      className="absolute top-3 right-3 z-30 pointer-events-none rounded-xl border-0 outline-none bg-emerald-500/35 backdrop-blur-md px-3.5 py-1.5 font-heading text-xs font-black uppercase tracking-wider text-emerald-400 rotate-12 shadow-2xl flex items-center gap-1.5 transition-opacity"
+                      style={{ opacity: Math.min(1, Math.max(0, swipeOffset.x / 45)) }}
+                    >
+                      <Check className="h-4 w-4 stroke-[3]" />
+                      <span>SHORTLIST</span>
+                    </div>
+                  )}
+
+                  {/* Swipe Decision Stamp: DECLINE */}
+                  {swipeOffset.x < -8 && (
+                    <div
+                      className="absolute top-3 left-3 z-30 pointer-events-none rounded-xl border-0 outline-none bg-rose-500/35 backdrop-blur-md px-3.5 py-1.5 font-heading text-xs font-black uppercase tracking-wider text-rose-400 -rotate-12 shadow-2xl flex items-center gap-1.5 transition-opacity"
+                      style={{ opacity: Math.min(1, Math.max(0, -swipeOffset.x / 45)) }}
+                    >
+                      <X className="h-4 w-4 stroke-[3]" />
+                      <span>DECLINE</span>
+                    </div>
+                  )}
+
+                  <div className="relative aspect-video w-full rounded-2xl bg-black border-0 outline-none overflow-hidden shadow-inner">
+                    <video
+                      key={previewApp.id}
+                      src={previewApp.video_pitch_url || previewApp.video_url}
+                      controls
+                      autoPlay
+                      playsInline
+                      className="h-full w-full object-contain pointer-events-auto border-0 outline-none"
+                    />
+                  </div>
                 </div>
               ) : (
                 /* Embedded CV PDF Viewer Container */
@@ -1265,49 +1813,305 @@ export default function RecruiterWebDashboard() {
               )}
             </div>
 
-            {/* Footer with Candidate Actions & Background Scrolling Hint */}
-            <div className={`flex flex-wrap items-center justify-between gap-2 text-xs shrink-0 ${
-              previewType === "video"
-                ? "pt-1"
-                : "px-4 py-2.5 bg-card"
-            }`}>
-              <div className="flex items-center gap-1.5">
+            {/* Footer with Candidate Actions */}
+            {previewType === "video" ? (
+              <div className="flex items-center justify-between gap-3 px-1 pt-2 pb-0.5 select-none shrink-0">
+                {/* Decline Button */}
                 <button
                   type="button"
-                  onClick={() => handleStatusChange(previewApp.id, "shortlisted")}
-                  className="rounded-xl bg-emerald-500/15 border border-emerald-500/20 px-3 py-1.5 text-xs font-bold text-emerald-500 hover:bg-emerald-500 hover:text-white transition press"
+                  onClick={() => handleSwipeDecision("decline")}
+                  className="flex-1 max-w-[135px] flex items-center justify-center gap-2 rounded-2xl bg-white/[0.08] hover:bg-white/[0.14] text-foreground/90 hover:text-white py-2.5 px-4 text-xs font-bold transition-all press border-0 outline-none shadow-sm cursor-pointer"
+                  title="Decline Candidate (← Left Arrow key)"
                 >
-                  Shortlist
+                  <ArrowLeft className="h-3.5 w-3.5 stroke-[2.5]" />
+                  <span>Decline</span>
                 </button>
-                <button
-                  type="button"
-                  onClick={() => {
-                    setInterviewModalApp(previewApp);
-                    closePreview();
-                  }}
-                  className="rounded-xl brand-gradient px-3 py-1.5 text-xs font-bold text-white shadow-sm hover:opacity-95 transition press"
-                >
-                  Schedule Interview
-                </button>
-              </div>
 
-              <div className="text-[10px] text-foreground/45 flex items-center gap-1.5">
-                <span className="hidden sm:inline">
-                  {previewApp.candidate_email || "verified@recruvate.com"}
+                {/* Queue Progress Counter */}
+                <span className="text-xs font-semibold text-foreground/45 shrink-0 tabular-nums">
+                  {videoApps.findIndex((a) => a.id === previewApp.id) >= 0
+                    ? `${videoApps.findIndex((a) => a.id === previewApp.id) + 1} of ${videoApps.length}`
+                    : "1 of 25"}
                 </span>
-                <span className="hidden sm:inline">·</span>
-                <span className="font-semibold text-emerald-500">{previewApp.match_score || 92}% Match</span>
+
+                {/* Shortlist Button */}
+                <button
+                  type="button"
+                  onClick={() => handleSwipeDecision("shortlist")}
+                  className="flex-1 max-w-[135px] flex items-center justify-center gap-2 rounded-2xl bg-emerald-500/20 hover:bg-emerald-500/30 text-emerald-400 py-2.5 px-4 text-xs font-bold transition-all press border-0 outline-none shadow-sm cursor-pointer"
+                  title="Shortlist Candidate (Right Arrow key →)"
+                >
+                  <span>Shortlist</span>
+                  <ArrowRight className="h-3.5 w-3.5 stroke-[2.5]" />
+                </button>
               </div>
-            </div>
+            ) : (
+              <div className="flex flex-wrap items-center justify-between gap-2 text-xs shrink-0 px-4 py-2.5 bg-card">
+                <div className="flex items-center gap-1.5">
+                  <button
+                    type="button"
+                    onClick={() => handleSwipeDecision("shortlist")}
+                    className="rounded-xl bg-emerald-500/15 border border-emerald-500/20 px-3 py-1.5 text-xs font-bold text-emerald-500 hover:bg-emerald-500 hover:text-white transition press flex items-center gap-1"
+                  >
+                    <Check className="h-3.5 w-3.5 stroke-[2.5]" />
+                    <span>Shortlist</span>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => handleSwipeDecision("decline")}
+                    className="rounded-xl bg-muted/70 px-3 py-1.5 text-xs font-bold text-foreground/70 hover:bg-rose-500/15 hover:text-rose-500 transition press flex items-center gap-1"
+                  >
+                    <X className="h-3.5 w-3.5" />
+                    <span>Decline</span>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setInterviewModalApp(previewApp);
+                      closePreview();
+                    }}
+                    className="rounded-xl brand-gradient px-3 py-1.5 text-xs font-bold text-white shadow-sm hover:opacity-95 transition press border-0 outline-none"
+                  >
+                    Schedule Interview
+                  </button>
+                </div>
+
+                <div className="text-[10px] text-foreground/45 flex items-center gap-1.5">
+                  <span className="font-semibold text-emerald-500">{previewApp.match_score || 92}% Match</span>
+                </div>
+              </div>
+            )}
           </div>
         </aside>
       )}
 
+      {/* ON-DEMAND MODAL: 48H CLOCK PENDING REVIEWS */}
+      {clockReviewModalOpen && (
+        <div
+          className="fixed inset-0 z-50 flex items-center justify-center bg-black/80 p-4 sm:p-6 backdrop-blur-xs animate-in fade-in duration-200"
+          onClick={(e) => {
+            if (e.target === e.currentTarget) setClockReviewModalOpen(false);
+          }}
+        >
+          <div className="relative flex flex-col w-full max-w-4xl max-h-[88vh] rounded-3xl bg-card shadow-2xl overflow-hidden animate-in zoom-in-95 duration-200">
+            {/* Header */}
+            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 p-5 sm:px-6 bg-muted/20 shrink-0">
+              <div className="flex items-center gap-3">
+                <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-2xl bg-amber-500/15 text-amber-500">
+                  <Clock className="h-5 w-5" />
+                </div>
+                <div>
+                  <div className="flex items-center gap-2">
+                    <h3 className="font-heading text-lg font-bold text-foreground">
+                      48h Clock Due · Pending Reviews
+                    </h3>
+                    <span className="rounded-full bg-amber-500/15 px-2.5 py-0.5 text-xs font-black text-amber-500">
+                      {pending48hApps.length} Pending
+                    </span>
+                  </div>
+                  <p className="text-xs text-foreground/60">
+                    Review and act on incoming candidates before their 48-hour response window closes.
+                  </p>
+                </div>
+              </div>
+
+              <div className="flex items-center gap-2 self-end sm:self-auto">
+                <button
+                  type="button"
+                  onClick={() => {
+                    setActiveTab("pipeline");
+                    setStatusFilter("all");
+                    setSortBy("clock");
+                    setClockReviewModalOpen(false);
+                  }}
+                  className="flex items-center gap-1.5 rounded-xl bg-muted/60 px-3 py-1.5 text-xs font-bold text-foreground/75 hover:bg-muted hover:text-foreground transition"
+                  title="Switch main table filter to Pending"
+                >
+                  <Filter className="h-3.5 w-3.5" />
+                  <span>Filter in Workspace</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setClockReviewModalOpen(false)}
+                  className="rounded-full bg-muted p-2 text-foreground/60 hover:text-foreground hover:bg-muted/80 transition"
+                  title="Close (Esc)"
+                >
+                  <X className="h-4 w-4" />
+                </button>
+              </div>
+            </div>
+
+            {/* Quick Filter & Search Bar */}
+            <div className="p-4 px-6 bg-card/60 flex items-center justify-between gap-3 shrink-0">
+              <div className="relative flex-1 max-w-md">
+                <Search className="absolute left-3.5 top-1/2 -translate-y-1/2 h-3.5 w-3.5 text-foreground/40" />
+                <input
+                  type="text"
+                  placeholder="Search in pending reviews..."
+                  value={clockSearchQuery}
+                  onChange={(e) => setClockSearchQuery(e.target.value)}
+                  className="h-9 w-full rounded-xl bg-muted/50 pl-9 pr-3 text-xs font-medium text-foreground outline-none transition focus:bg-background focus:ring-2 focus:ring-amber-500/20"
+                />
+              </div>
+
+              <div className="flex items-center gap-2 text-xs text-foreground/60">
+                <span className="flex items-center gap-1 text-rose-500 font-semibold">
+                  <span className="h-2 w-2 rounded-full bg-rose-500" />
+                  {pending48hApps.filter((a) => getClockStatus(a.applied_at).urgent).length} Urgently Due
+                </span>
+              </div>
+            </div>
+
+            {/* Candidate List Body */}
+            <div className="flex-1 overflow-y-auto p-4 sm:p-6 space-y-3">
+              {filtered48hApps.length === 0 ? (
+                <div className="py-16 text-center space-y-3">
+                  <div className="mx-auto flex h-14 w-14 items-center justify-center rounded-2xl bg-emerald-500/10 text-emerald-500">
+                    <CheckCircle2 className="h-8 w-8" />
+                  </div>
+                  <h4 className="font-heading text-base font-bold text-foreground">
+                    {clockSearchQuery ? "No matching pending candidates" : "All 48h reviews are up to date!"}
+                  </h4>
+                  <p className="text-xs text-foreground/50 max-w-sm mx-auto">
+                    {clockSearchQuery
+                      ? "Try searching for a different candidate name or applied role."
+                      : "Zero candidates currently waiting past their SLA. Great job keeping candidate response velocity on track."}
+                  </p>
+                </div>
+              ) : (
+                filtered48hApps.map((app) => {
+                  const clock = getClockStatus(app.applied_at);
+                  const candidateName = app.candidate_name || app.applicant_name || "Applicant";
+                  const initials = candidateName
+                    .split(" ")
+                    .map((n) => n[0])
+                    .join("")
+                    .substring(0, 2)
+                    .toUpperCase();
+
+                  return (
+                    <div
+                      key={app.id}
+                      className="group rounded-2xl bg-muted/30 p-4 transition hover:bg-muted/55 hover:shadow-md flex flex-col md:flex-row md:items-center justify-between gap-4"
+                    >
+                      {/* Candidate Identity */}
+                      <div className="flex items-center gap-3 min-w-0">
+                        <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-muted border border-border/40 text-xs font-semibold text-foreground/80">
+                          {initials}
+                        </div>
+                        <div className="min-w-0">
+                          <div className="flex items-center gap-2 flex-wrap">
+                            <h4 className="font-semibold text-foreground text-xs truncate">
+                              {candidateName}
+                            </h4>
+                            <span className="inline-flex items-center rounded-md bg-emerald-500/10 border border-emerald-500/20 px-1.5 py-0.2 text-[10px] font-semibold text-emerald-400">
+                              {app.match_score || 95}% Match
+                            </span>
+                            <span
+                              className={`inline-flex items-center gap-1 rounded-md px-2 py-0.5 text-[10px] font-medium ${clock.color.replace(/border[^\s]*/g, '')}`}
+                            >
+                              <Clock className="h-3 w-3" />
+                              <span>{clock.label}</span>
+                            </span>
+                          </div>
+                          <p className="text-[11px] text-muted-foreground mt-0.5 truncate flex items-center gap-1.5 font-normal">
+                            <span>{app.job_title || "Engineering Role"}</span>
+                            <span>·</span>
+                            <span className="flex items-center gap-0.5 text-[11px] text-foreground/45">
+                              <MapPin className="h-3 w-3" />
+                              {app.location || "India"}
+                            </span>
+                          </p>
+                        </div>
+                      </div>
+
+                      {/* Video Pitch & CV Preview Buttons (Exclusive Preview Supported) */}
+                      <div className="flex items-center gap-2 shrink-0">
+                        <button
+                          type="button"
+                          onClick={() => handleTogglePreview("video", app)}
+                          className={`flex items-center gap-1.5 rounded-xl px-3 py-1.5 text-xs font-bold transition press ${
+                            previewType === "video" && previewApp?.id === app.id
+                              ? "bg-primary text-white shadow-sm ring-2 ring-primary/30"
+                              : "bg-primary/10 text-primary hover:bg-primary hover:text-white"
+                          }`}
+                          title="Watch 60s Video Pitch"
+                        >
+                          <Play className="h-3 w-3 fill-current" />
+                          <span>Pitch</span>
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => handleTogglePreview("cv", app)}
+                          className={`flex items-center gap-1.5 rounded-xl px-3 py-1.5 text-xs font-bold transition press ${
+                            previewType === "cv" && previewApp?.id === app.id
+                              ? "bg-foreground text-background shadow-sm ring-2 ring-foreground/20"
+                              : "bg-muted/70 text-foreground/75 hover:bg-muted hover:text-foreground"
+                          }`}
+                          title="View Curriculum Vitae"
+                        >
+                          <FileText className="h-3 w-3" />
+                          <span>CV</span>
+                        </button>
+
+                        {/* Recruiter Fast Decision Actions */}
+                        <div className="h-5 w-px bg-foreground/10 mx-1 hidden sm:block" />
+
+                        <button
+                          type="button"
+                          onClick={() => handleStatusChange(app.id, "shortlisted")}
+                          className="flex items-center gap-1 rounded-xl bg-emerald-500/10 px-3 py-1.5 text-xs font-bold text-emerald-500 hover:bg-emerald-500 hover:text-white transition press"
+                          title="Shortlist for next stage"
+                        >
+                          <Check className="h-3.5 w-3.5" />
+                          <span>Shortlist</span>
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => setInterviewModalApp(app)}
+                          className="flex items-center gap-1 rounded-xl bg-primary/10 px-3 py-1.5 text-xs font-bold text-primary hover:bg-primary hover:text-white transition press"
+                          title="Schedule Interview"
+                        >
+                          <Calendar className="h-3.5 w-3.5" />
+                          <span>Schedule</span>
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => handleStatusChange(app.id, "rejected")}
+                          className="flex items-center justify-center h-8 w-8 rounded-xl bg-muted/60 text-foreground/40 hover:bg-rose-500/10 hover:text-rose-500 transition press"
+                          title="Decline Candidate"
+                        >
+                          <X className="h-3.5 w-3.5" />
+                        </button>
+                      </div>
+                    </div>
+                  );
+                })
+              )}
+            </div>
+
+            {/* Footer */}
+            <div className="p-4 px-6 bg-muted/20 flex flex-col sm:flex-row sm:items-center justify-between gap-3 text-xs shrink-0">
+              <span className="text-foreground/50">
+                Prompt 48h decisions boost candidate conversion by 42%.
+              </span>
+              <button
+                type="button"
+                onClick={() => setClockReviewModalOpen(false)}
+                className="rounded-xl bg-muted/70 px-4 py-2 font-bold text-foreground/80 hover:bg-muted hover:text-foreground transition self-end sm:self-auto"
+              >
+                Done
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
       {/* MODAL 3: POST NEW VACANCY */}
       {postJobModalOpen && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/80 p-4 animate-in fade-in duration-200">
-          <div className="relative w-full max-w-xl rounded-3xl bg-card border border-border p-6 space-y-4 shadow-2xl max-h-[90vh] overflow-y-auto">
-            <div className="flex items-center justify-between border-b border-border pb-3">
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/80 backdrop-blur-sm p-4 animate-in fade-in duration-200">
+          <div className="relative w-full max-w-xl rounded-3xl bg-[#161322] border border-white/10 p-6 space-y-4 shadow-2xl max-h-[90vh] overflow-y-auto">
+            <div className="flex items-center justify-between border-b border-white/10 pb-3">
               <div className="flex items-center gap-2">
                 <Plus className="h-5 w-5 text-primary" />
                 <h3 className="font-heading text-base font-bold text-foreground">
@@ -1316,7 +2120,7 @@ export default function RecruiterWebDashboard() {
               </div>
               <button
                 onClick={() => setPostJobModalOpen(false)}
-                className="rounded-full bg-muted p-1.5 text-foreground/60 hover:text-foreground"
+                className="rounded-full bg-white/5 p-1.5 text-foreground/60 hover:text-foreground hover:bg-white/10 transition"
               >
                 <X className="h-4 w-4" />
               </button>
@@ -1333,7 +2137,7 @@ export default function RecruiterWebDashboard() {
                   placeholder="e.g. Lead Frontend Engineer, Senior Product Designer"
                   value={newTitle}
                   onChange={(e) => setNewTitle(e.target.value)}
-                  className="h-10 w-full rounded-xl border border-input bg-background px-3.5 text-xs font-medium outline-none focus:border-primary"
+                  className="h-10 w-full rounded-xl border border-white/10 bg-muted/40 px-3.5 text-xs text-foreground font-medium outline-none transition focus:border-primary/50 focus:ring-1 focus:ring-primary/50"
                 />
               </div>
 
@@ -1346,7 +2150,7 @@ export default function RecruiterWebDashboard() {
                     type="text"
                     value={newDept}
                     onChange={(e) => setNewDept(e.target.value)}
-                    className="h-10 w-full rounded-xl border border-input bg-background px-3 text-xs outline-none"
+                    className="h-10 w-full rounded-xl border border-white/10 bg-muted/40 px-3 text-xs text-foreground outline-none transition focus:border-primary/50 focus:ring-1 focus:ring-primary/50"
                   />
                 </div>
 
@@ -1357,7 +2161,7 @@ export default function RecruiterWebDashboard() {
                   <select
                     value={newMode}
                     onChange={(e) => setNewMode(e.target.value)}
-                    className="h-10 w-full rounded-xl border border-input bg-background px-3 text-xs outline-none"
+                    className="h-10 w-full rounded-xl border border-white/10 bg-muted/40 px-3 text-xs text-foreground outline-none transition focus:border-primary/50 focus:ring-1 focus:ring-primary/50"
                   >
                     <option value="Hybrid">Hybrid</option>
                     <option value="Remote">Remote</option>
@@ -1375,7 +2179,7 @@ export default function RecruiterWebDashboard() {
                     type="text"
                     value={newSalary}
                     onChange={(e) => setNewSalary(e.target.value)}
-                    className="h-10 w-full rounded-xl border border-input bg-background px-3 text-xs outline-none"
+                    className="h-10 w-full rounded-xl border border-white/10 bg-muted/40 px-3 text-xs text-foreground outline-none transition focus:border-primary/50 focus:ring-1 focus:ring-primary/50"
                   />
                 </div>
 
@@ -1387,7 +2191,7 @@ export default function RecruiterWebDashboard() {
                     type="text"
                     value={newExp}
                     onChange={(e) => setNewExp(e.target.value)}
-                    className="h-10 w-full rounded-xl border border-input bg-background px-3 text-xs outline-none"
+                    className="h-10 w-full rounded-xl border border-white/10 bg-muted/40 px-3 text-xs text-foreground outline-none transition focus:border-primary/50 focus:ring-1 focus:ring-primary/50"
                   />
                 </div>
               </div>
@@ -1400,7 +2204,7 @@ export default function RecruiterWebDashboard() {
                   type="text"
                   value={newSkills}
                   onChange={(e) => setNewSkills(e.target.value)}
-                  className="h-10 w-full rounded-xl border border-input bg-background px-3.5 text-xs outline-none"
+                  className="h-10 w-full rounded-xl border border-white/10 bg-muted/40 px-3.5 text-xs text-foreground outline-none transition focus:border-primary/50 focus:ring-1 focus:ring-primary/50"
                 />
               </div>
 
@@ -1412,7 +2216,7 @@ export default function RecruiterWebDashboard() {
                   rows={3}
                   value={newDesc}
                   onChange={(e) => setNewDesc(e.target.value)}
-                  className="w-full rounded-xl border border-input bg-background p-3 text-xs outline-none"
+                  className="w-full rounded-xl border border-white/10 bg-muted/40 p-3 text-xs text-foreground outline-none transition focus:border-primary/50 focus:ring-1 focus:ring-primary/50"
                 />
               </div>
 
@@ -1420,14 +2224,14 @@ export default function RecruiterWebDashboard() {
                 <button
                   type="button"
                   onClick={() => setPostJobModalOpen(false)}
-                  className="rounded-xl border border-border px-4 py-2 text-xs font-bold text-foreground/70"
+                  className="rounded-xl border border-white/10 bg-white/5 hover:bg-white/10 px-4 py-2 text-xs font-bold text-foreground/70 transition press"
                 >
                   Cancel
                 </button>
 
                 <button
                   type="submit"
-                  className="rounded-xl brand-gradient px-6 py-2 text-xs font-bold text-white shadow-sm hover:opacity-95 transition press"
+                  className="rounded-lg bg-primary hover:bg-primary/90 px-5 py-2 text-xs font-medium text-primary-foreground shadow-xs transition-colors"
                 >
                   Publish Vacancy
                 </button>
@@ -1439,9 +2243,9 @@ export default function RecruiterWebDashboard() {
 
       {/* MODAL 4: SCHEDULE INTERVIEW */}
       {interviewModalApp && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/80 p-4 animate-in fade-in duration-200">
-          <div className="relative w-full max-w-md rounded-3xl bg-card border border-border p-6 space-y-4 shadow-2xl">
-            <div className="flex items-center justify-between border-b border-border pb-3">
+        <div className="fixed inset-0 z-[60] flex items-center justify-center bg-black/80 backdrop-blur-sm p-4 animate-in fade-in duration-200">
+          <div className="relative w-full max-w-md rounded-3xl bg-[#161322] border border-white/10 p-6 space-y-4 shadow-2xl">
+            <div className="flex items-center justify-between border-b border-white/10 pb-3">
               <div>
                 <h3 className="font-heading text-base font-bold text-foreground">
                   Schedule Interview Call
@@ -1452,7 +2256,7 @@ export default function RecruiterWebDashboard() {
               </div>
               <button
                 onClick={() => setInterviewModalApp(null)}
-                className="rounded-full bg-muted p-1.5 text-foreground/60 hover:text-foreground"
+                className="rounded-full bg-white/5 p-1.5 text-foreground/60 hover:text-foreground hover:bg-white/10 transition"
               >
                 <X className="h-4 w-4" />
               </button>
@@ -1467,7 +2271,7 @@ export default function RecruiterWebDashboard() {
                     required
                     value={interviewDate}
                     onChange={(e) => setInterviewDate(e.target.value)}
-                    className="h-10 w-full rounded-xl border border-input bg-background px-3 text-xs outline-none"
+                    className="h-10 w-full rounded-xl border border-white/10 bg-muted/40 px-3 text-xs text-foreground outline-none transition focus:border-primary/50 focus:ring-1 focus:ring-primary/50"
                   />
                 </div>
                 <div>
@@ -1477,7 +2281,7 @@ export default function RecruiterWebDashboard() {
                     required
                     value={interviewTime}
                     onChange={(e) => setInterviewTime(e.target.value)}
-                    className="h-10 w-full rounded-xl border border-input bg-background px-3 text-xs outline-none"
+                    className="h-10 w-full rounded-xl border border-white/10 bg-muted/40 px-3 text-xs text-foreground outline-none transition focus:border-primary/50 focus:ring-1 focus:ring-primary/50"
                   />
                 </div>
               </div>
@@ -1487,7 +2291,7 @@ export default function RecruiterWebDashboard() {
                 <select
                   value={interviewType}
                   onChange={(e) => setInterviewType(e.target.value)}
-                  className="h-10 w-full rounded-xl border border-input bg-background px-3 text-xs outline-none"
+                  className="h-10 w-full rounded-xl border border-white/10 bg-muted/40 px-3 text-xs text-foreground outline-none transition focus:border-primary/50 focus:ring-1 focus:ring-primary/50"
                 >
                   <option value="Technical Round (Google Meet)">Technical Round (Google Meet)</option>
                   <option value="HR Culture Fit (Video Call)">HR Culture Fit (Video Call)</option>
@@ -1502,7 +2306,7 @@ export default function RecruiterWebDashboard() {
                   rows={2}
                   value={interviewNotes}
                   onChange={(e) => setInterviewNotes(e.target.value)}
-                  className="w-full rounded-xl border border-input bg-background p-3 text-xs outline-none"
+                  className="w-full rounded-xl border border-white/10 bg-muted/40 p-3 text-xs text-foreground outline-none transition focus:border-primary/50 focus:ring-1 focus:ring-primary/50"
                 />
               </div>
 
@@ -1510,14 +2314,14 @@ export default function RecruiterWebDashboard() {
                 <button
                   type="button"
                   onClick={() => setInterviewModalApp(null)}
-                  className="rounded-xl border border-border px-4 py-2 text-xs font-bold text-foreground/70"
+                  className="rounded-xl border border-white/10 bg-white/5 hover:bg-white/10 px-4 py-2 text-xs font-bold text-foreground/70 transition press"
                 >
                   Cancel
                 </button>
 
                 <button
                   type="submit"
-                  className="rounded-xl brand-gradient px-5 py-2 text-xs font-bold text-white shadow-sm hover:opacity-95 transition press"
+                  className="rounded-lg bg-primary hover:bg-primary/90 px-5 py-2 text-xs font-medium text-primary-foreground shadow-xs transition-colors"
                 >
                   Send Invitation
                 </button>

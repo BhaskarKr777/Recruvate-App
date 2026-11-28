@@ -383,6 +383,342 @@ This file explains in **simple words**:
 
 ---
 
+## 29. Modern Floating Navigation Bar (Recruiter Web Dashboard)
+* **What was the problem?**
+  The top header in the Recruiter Web Dashboard (`/recruiter/dashboard`) had too many branding tags, badges, buttons, and divider lines (`HR Web Dashboard`, `Recruvate Pan India · Talent Acquisition Portal`, `48h Clock Compliance`, `Post Vacancy`, `Mobile View`, `Candidate App`, borders).
+* **How it was fixed:**
+  - Removed all extraneous badges, navigation buttons, and divider lines from the top header in [`src/pages/RecruiterWebDashboard.jsx`](file:///c:/MyCode/RecruvateApp/Recruvate-App/src/pages/RecruiterWebDashboard.jsx).
+  - Transformed the header into a **modern floating navbar**:
+    - **Floating & Margins:** Added `sticky top-4 mx-auto w-[calc(100%-2rem)] sm:w-[calc(100%-3rem)] max-w-7xl` with `rounded-2xl` pill styling.
+    - **Generous Padding:** Styled with `px-6 py-3.5`.
+    - **30% Decreased Opacity:** `bg-card/70` (30% transparency) paired with `backdrop-blur-2xl` glassmorphism and soft glow shadow `shadow-[0_8px_32px_rgba(0,0,0,0.18)]` with `ring-1 ring-white/10`.
+    - **Minimal Content:** Left brand logo (`BrandMark`) and right recruiter profile (`PS` avatar, Priya Sharma, Lead Recruiter).
+* **What it does now:**
+  The Recruiter Web Dashboard features an ultra-modern floating pill navbar with glassmorphic transparency that stays accessible while scrolling.
+
+---
+
+## 30. Single-Action 48H Clock Due Button & On-Demand Pending Review List
+* **What was the problem?**
+  The "48h Clock Due" metric card on the Recruiter Web Dashboard was a static card displaying the number of pending reviews within the 48h SLA. Recruiters had no quick single-action mechanism to inspect and act on these urgent candidates on demand without disturbing the main Talent Workspace view.
+* **How it was fixed:**
+  - **Single-Action Interactive Button:**
+    - Transformed the static card in [`src/pages/RecruiterWebDashboard.jsx`](file:///c:/MyCode/RecruvateApp/Recruvate-App/src/pages/RecruiterWebDashboard.jsx) into an interactive button with an ambient amber hover glow, elevation, ring styling, and an `Open review →` action cue.
+    - Preserved the real-time pending counter and SLA status text.
+  - **On-Demand 48h Pending-Review Modal:**
+    - Clicking the button opens a dedicated high-priority review modal without leaving the Talent Workspace view.
+    - Features:
+      - Header with amber Clock icon, `48h Clock Due · Pending Reviews` title, live pending count badge, and a `Filter in Workspace` shortcut button.
+      - Integrated search bar to filter pending candidates by name or role, plus an `Urgently Due` counter.
+      - Candidates sorted by SLA urgency (overdue candidates appear first).
+      - Each candidate row displays name, target role, match score, live 48h clock status badge, exclusive **Pitch** (video) and **CV** preview buttons, and one-click recruiter decision buttons (**Shortlist**, **Schedule Interview**, and **Decline**).
+      - **Clean Borderless Styling:** Removed all outline borders, divider borders, and button borders across the modal card, candidate rows, and action controls.
+      - **Gemini Icon Removal:** Removed the sparkle icon from the footer text.
+      - Smooth keyboard accessibility (`Escape` key closes the on-demand modal) and backdrop click dismissal.
+* **What it does now:**
+  The Talent Workspace remains the uninterrupted primary view, while the 48h pending reviews list is instantly accessible on demand with a clean, borderless presentation and no sparkle/gemini branding.
+
+---
+
+## 31. Converted All Metric Cards into Interactive Single-Action Buttons
+* **What was the problem?**
+  Only the 48h Clock Due card had been turned into a button, while the other three metric cards (Active Vacancies, Total Applicants, Video Pitches) remained static divs without click actions or interactive visual cues.
+* **How it was fixed:**
+  - In [`src/pages/RecruiterWebDashboard.jsx`](file:///c:/MyCode/RecruvateApp/Recruvate-App/src/pages/RecruiterWebDashboard.jsx), transformed all four metric cards into interactive single-action buttons:
+    1. **Active Vacancies:** Clicking switches directly to the **Active Vacancies** tab (`setActiveTab("vacancies")`). Added action cue `View roles →` and primary accent hover glow.
+    2. **Total Applicants:** Clicking switches to the **Candidate Pipeline** tab with all applicants (`setActiveTab("pipeline"); setStatusFilter("all")`). Added action cue `View pipeline →` and emerald hover glow.
+    3. **Video Pitches:** Clicking switches directly to the **Video Pitch Theater** tab (`setActiveTab("theater")`). Added action cue `Watch theater →` and purple hover glow.
+    4. **48h Clock Due:** Clicking opens the on-demand **48h Pending Review** modal (`setClockReviewModalOpen(true)`). Added action cue `Open review →` and amber hover glow.
+  - Added active state ring indicators (`ring-2 ring-.../40`) to highlight the currently active view tab corresponding to the metric card.
+  - Preserved a completely borderless aesthetic with smooth elevation transitions.
+* **What it does now:**
+  Recruiters can use any of the four metric cards as direct single-action launchpads to navigate the entire Talent Workspace instantly.
+
+---
+
+## 32. Unified Single-Action Workspace Menu Button (Tabs + Metrics Combined)
+* **What was the problem?**
+  Having four separate horizontal navigation tab buttons, candidate reload actions, and four large metric cards cluttered the top of the Talent Workspace. The user requested combining all navigation tabs and metrics into a single unified action button that opens on demand and hides under the button when clicked again.
+* **How it was fixed:**
+  - In [`src/pages/RecruiterWebDashboard.jsx`](file:///c:/MyCode/RecruvateApp/Recruvate-App/src/pages/RecruiterWebDashboard.jsx):
+    - Removed the row of horizontal tab buttons and the standalone metric cards block.
+    - Added a **single unified button** next to "Hiring overview":
+      - Displays the current active view icon, view title (e.g. `Candidate Pipeline (25)`), and a high-priority 48h SLA badge (e.g. `8 Due`).
+      - Features a rotating chevron indicator.
+    - Clicking the button pops open a sleek, borderless dropdown menu containing:
+      1. **Workspace Views:** Switch between Candidate Pipeline, Active Vacancies, Video Pitch Theater, and Hiring Insights in one click.
+      2. **Live Metrics & Actions:** 2x2 interactive tiles for Vacancies, Total Applicants, Video Pitches, and 48h SLA Due (which launches the 48h review modal).
+      3. **Quick Reset:** Reload 25 Demo Candidates action.
+    - Click-outside handling, clicking the button again, or pressing `Escape` automatically collapses and hides the menu under the button.
+    - **Stacking Context Fix:** Set `relative z-40` on `dashboard-intro` and `relative z-50` on the button container so the popup dropdown floats cleanly on top of the search toolbar and candidate list instead of clipping underneath.
+* **What it does now:**
+  The entire top section of the Talent Workspace is completely clean, consolidated into a single unified action button that gives instant access to all navigation views and metrics on demand.
+
+---
+
+## 33. Swipe-to-Decide Video Pitch Review with Instant DB Sync (Tinder-Style)
+* **What was the problem?**
+  Recruiters watching candidate video pitches had to manually find and click standard buttons to make decisions, with no fast, mobile-friendly gesture workflow. The user requested:
+  - While watching candidate videos, recruiters can swipe left (Decline) or swipe right (Shortlist).
+  - The candidate's status must update in the main database immediately upon swiping (`base44.entities.Application.update`).
+  - The card must animate out in the direction of the swipe and automatically advance to the next candidate in the queue.
+* **How it was fixed:**
+  - **Implemented in both Dashboards:**
+    - [`src/pages/EmployerDashboard.jsx`](file:///c:/MyCode/RecruvateApp/Recruvate-App/src/pages/EmployerDashboard.jsx) (the screen shown in user's mobile/web screenshot).
+    - [`src/pages/RecruiterWebDashboard.jsx`](file:///c:/MyCode/RecruvateApp/Recruvate-App/src/pages/RecruiterWebDashboard.jsx) (the desktop counterpart).
+  - **Platform-Optimized Decision Controls:**
+    - **Web View ([`src/pages/RecruiterWebDashboard.jsx`](file:///c:/MyCode/RecruvateApp/Recruvate-App/src/pages/RecruiterWebDashboard.jsx)):**
+      - Direct pixel-match for the clean bottom video popup controls:
+        - Left: `[ ← Decline ]` pill button (`bg-white/[0.08]` with `<ArrowLeft />`).
+        - Center: `1 of 25` live queue progress counter (`text-foreground/45`).
+        - Right: `[ Shortlist → ]` pill button (`bg-emerald-500/20` with `<ArrowRight />` and emerald text).
+      - Clicking either button instantly updates the main database (`base44.entities.Application.update`) and auto-advances to the next candidate pitch.
+      - Pressing keyboard keys `ArrowLeft` or `ArrowRight` triggers the same action.
+      - **Initialization Fix:** Hoisted `videoApps` memoized queue definition above `handleSwipeDecision` and `useEffect` event listeners, eliminating the runtime `ReferenceError: Cannot access 'videoApps' before initialization`.
+    - **Mobile App View ([`src/pages/EmployerDashboard.jsx`](file:///c:/MyCode/RecruvateApp/Recruvate-App/src/pages/EmployerDashboard.jsx)):** Retains clean, native touch swipe-left and swipe-right gesture interaction without cluttering buttons.
+  - **Live Decision Stamps:**
+    - Dragging right displays a borderless, glowing emerald **"SHORTLIST"** stamp with a checkmark badge (`border-0 outline-none`).
+    - Dragging left displays a borderless, glowing rose **"DECLINE"** stamp with an X badge (`border-0 outline-none`).
+  - **Clean Gesture-First Video Modal UI:**
+    - Removed all borders and outlines from the popup modal card and video viewport (`border-0 outline-none`).
+    - Removed the redundant static "Shortlist Candidate" and "Decline" buttons from under the video player.
+    - Removed the hand emojis (`👈` and `👉`) from the footer hint text, keeping clean, professional text: `Swipe Left (Decline)` and `Swipe Right (Shortlist)`.
+    - Maintained candidate progress indicators (e.g. `1 of 25`).
+  - **Instant Database Synchronization:**
+    - `handleSwipeDecision(decision)` triggers an instant database update via `await base44.entities.Application.update(currentApp.id, { status: newStatus })`.
+    - Immediately reflects in the local `applications` state and notifies the recruiter via toast.
+  - **Seamless Queue Advancement:**
+    - The card flies off-screen smoothly (`setSwipeAnim("right" | "left")`).
+    - After 240ms, the next candidate's video pitch in the queue automatically mounts with zero lag.
+    - Shows candidate progress indicators (e.g. `Candidate 3 of 8`) and helpful shortcut cues.
+* **What it does now:**
+  Recruiters can rapidly review candidate video pitches by swiping right to shortlist or swiping left to decline, with instantaneous database sync and auto-advancing to the next applicant.
+
+---
+
+## 34. Candidate Pipeline Restructuring — 5 Modern Stage Tabs
+* **What was the problem?**
+  The previous candidate stage tabs contained "Pending (48h)" and "Declined", which cluttered the primary progression workflow and mixed SLA tracking with active recruitment stages. Recruiters needed a professional 5-stage pipeline with dynamic candidate counts and dedicated rejection handling via swipe/arrow actions.
+* **How it was fixed:**
+  - **New 5-Stage Tab Navigation ([`src/pages/RecruiterWebDashboard.jsx`](file:///c:/MyCode/RecruvateApp/Recruvate-App/src/pages/RecruiterWebDashboard.jsx)):**
+    - Removed "Pending (48h)" and "Declined" navigation tabs.
+    - Replaced with exactly five stages in single horizontal row with orange active-tab styling:
+      1. **All Candidates ({count})** — Complete candidate pool.
+      2. **Shortlisted ({count})** — Candidates moved to shortlisted review.
+      3. **Interview Process ({count})** — Candidates in interview rounds or scheduled.
+      4. **Offers ({count})** — Candidates with offers extended or pending acceptance.
+      5. **Joining Update ({count})** — Candidates who accepted offers, displaying expected joining date and pre-boarding status.
+  - **Dynamic Tab Counts (`tabCounts`):**
+    - Calculated in real time from the underlying applications dataset.
+    - Immediately updates whenever a candidate moves stages or gets rejected.
+  - **Dedicated Rejection Handling:**
+    - Handled via video pitch swipe-left / left-arrow action, table status selector, or quick reject button.
+    - Updates candidate status to `rejected` in database and removes candidate from active stages (`Shortlisted`, `Interview Process`, `Offers`, `Joining Update`) while keeping their record safely in `All Candidates`.
+  - **Preserved 48-Hour SLA Tracking:**
+    - Live SLA badges (`Overdue`, `Action Needed`, `Remaining`) remain active in all candidate rows.
+    - The top workspace SLA urgency indicator and on-demand 48h review modal remain fully functional.
+  - **CSS Dropdown Clipping & Dark Scrollbar Fixes:**
+    - Fixed dropdown menu clipping when filtering for stages with few candidates (e.g., `Offers (1)`). Set `min-h-[460px]` on table container so dropdown menus always have abundant room to expand without clipping.
+    - Added smart dropup detection (`bottom-[calc(100%+8px)]`) for rows near the bottom of long lists.
+    - Added custom sleek translucent dark scrollbar styles in [`src/index.css`](file:///c:/MyCode/RecruvateApp/Recruvate-App/src/index.css), replacing the bright white default browser scrollbar on dark theme.
+    - Added click-outside and `Escape` key listeners to dismiss status menus cleanly.
+* **What it does now:**
+  Recruiters experience a clean, modern, and structured pipeline from candidate discovery to joining updates, with instant stage filtering, dynamic counts, and zero dropdown clipping.
+
+### 35. Fix Candidate Table Height, Vertical Row Alignment & Dropdown Layout
+
+* **What was the problem?**
+  In the Hiring Overview dashboard (`/recruiter/dashboard`), when filtering by stages with few candidates (such as `Offers (1)`), the table container had an artificial `min-h-[460px] flex flex-col` constraint and `flex-1` on the `<table>` element. In HTML tables, flexbox wrapper styles disrupt native row flow and caused the candidate row to stretch or sink to the bottom of the card with a huge empty gap beneath the table header. In addition, the status dropdown was clipping when opening downwards in single-row views, and table cell vertical alignment needed consistent centering across all columns.
+
+* **How it was fixed:**
+  - **Natural Dynamic Height & Compact Layout ([`src/pages/RecruiterWebDashboard.jsx`](file:///c:/MyCode/RecruvateApp/Recruvate-App/src/pages/RecruiterWebDashboard.jsx)):**
+    - Removed `min-h-[460px] flex flex-col` and `flex-1` from `.candidate-list`, the scroll container, and `<table className="w-full text-left border-collapse">`.
+    - For 1–3 candidates, the table automatically hugs its content compactly (~110px for 1 candidate) directly beneath the table header without any artificial blank space.
+    - When candidates exceed 7 (`filteredApps.length > 7`), internal scrolling engages smoothly with `max-h-[640px] overflow-y-auto overflow-x-auto scroll-smooth` while keeping the sticky header in view.
+  - **Vertical Row Centering across All Columns:**
+    - Applied uniform `align-middle py-3.5` padding to all `<td>` cells (Candidate Profile, Applied Role, Match Score, 48h Clock SLA, Video/CV buttons, Pipeline Status, and Actions).
+    - Preserved exact horizontal column alignment with `<th>` headers.
+  - **Unclipped Dropdown with High Z-Index & Clean Floating:**
+    - Outer container applies `overflow-visible` dynamically whenever `statusMenuId` is open, allowing the dropdown to float cleanly over borders without clipping.
+    - Set `z-50` and smart upward dropup positioning (`bottom-[calc(100%+8px)]`) for candidates near the bottom of long lists, and downward opening for compact lists.
+    - Maintained the exact 5 specified pipeline options:
+      1. `Applied (Pending)`
+      2. `Shortlisted`
+      3. `Interview Process`
+      4. `Offers`
+      5. `Joining Update`
+    - Outside clicks and `Escape` key immediately dismiss the dropdown.
+
+* **What it does now:**
+  Candidate rows start immediately below the header, single-candidate views like `Offers (1)` display compactly and neatly, rows are vertically centered, and the status dropdown opens smoothly without clipping or shifting table rows.
+
+### 36. Candidate List Grouped by Pipeline Stages & Dedicated Rejected Section at Bottom
+
+* **What was the problem?**
+  In "All Candidates" view, candidates across different pipeline stages were previously mixed together in a single unorganized list. Recruiters needed the candidates ordered sequentially according to the hiring pipeline stages (`1st Shortlisted` -> `2nd Interview Process` -> `3rd Offers` -> `4th Joining Update`), followed by any pending initial review applicants, with a dedicated `Rejected Candidates` section displayed at the bottom of the All Candidates table.
+
+* **How it was fixed:**
+  - **Sequential Pipeline Stage Grouping ([`src/pages/RecruiterWebDashboard.jsx`](file:///c:/MyCode/RecruvateApp/Recruvate-App/src/pages/RecruiterWebDashboard.jsx)):**
+    - Updated `filteredApps` to group candidates into sequential pipeline stages when viewing `All Candidates`:
+      1. **Shortlisted** (Stage 1 · Review complete & approved)
+      2. **Interview Process** (Stage 2 · Interviews ongoing or scheduled)
+      3. **Offers** (Stage 3 · Job offers extended)
+      4. **Joining Update** (Stage 4 · Pre-boarding & onboarding track)
+      5. **Applied / Pending Initial Review** (New applicants awaiting first pitch/CV review)
+      6. **Rejected Candidates** (Dedicated section at the bottom of All Candidates)
+    - Within each stage group, candidates maintain the active sorting order (`Match Score`, `48h Urgency`, or `Candidate Name`).
+  - **Dedicated Rejected Section at the Bottom of All Candidates:**
+    - Rendered at the bottom of the table with distinct rose badge styling (`bg-rose-950/25 border-rose-500/25 text-rose-300`).
+    - Candidates declined via video pitch left-swipe or table reject action automatically appear directly in this bottom section.
+    - If 0 candidates are currently rejected, displays a clean placeholder: *"No candidates currently in Rejected status. Rejected candidates will appear here at the bottom."*
+    - Includes a one-click **Restore to Shortlisted** action (`Check` icon) and status dropdown to easily reconsider and move candidates back into active pipeline stages.
+  - **Clean Single-Stage Tab Views:**
+    - When selecting an individual tab (`Shortlisted`, `Interview Process`, `Offers`, or `Joining Update`), the table displays only the candidates belonging to that specific stage without redundant section headers.
+
+* **What it does now:**
+  Recruiters can review candidates in the natural progression order (Shortlisted -> Interview -> Offers -> Joining Update), and easily inspect rejected candidates at the bottom of the All Candidates table without cluttering active pipeline stages.
+
+### 37. Fix Excessive Gap Between Candidate & Applied Role & Table Column Proportions
+
+* **What was the problem?**
+  In the candidate table on `/recruiter/dashboard`, the `Candidate` column had an excessively wide auto-allocated width that created a huge blank gap between the Candidate's name/location and the `Applied Role` column. Consequently, the `Applied Role` column was squashed into multiple awkward word-breaks (e.g. 4 lines), and the far-right `Actions` column was partially clipped off the edge ("ACTI").
+
+* **How it was fixed:**
+  - **Explicit Column Proportions via `<colgroup>` ([`src/pages/RecruiterWebDashboard.jsx`](file:///c:/MyCode/RecruvateApp/Recruvate-App/src/pages/RecruiterWebDashboard.jsx)):**
+    - Added `<colgroup>` and strict column percentages:
+      - **Candidate (20%)**: Avatar + Name + Location fits cleanly with zero excess trailing whitespace.
+      - **Applied Role (24%)**: Expanded width so role titles (e.g. *"Full Stack Engineer (Node.js & React)"*) fit on 1–2 lines with proper breathing room.
+      - **Match Score (9%)**: Compact, centered badge.
+      - **48h Clock SLA (13%)**: High-visibility deadline status badge.
+      - **Video & CV (11%)**: Pitch & CV buttons side-by-side with `whitespace-nowrap`.
+      - **Pipeline Status (12%)**: Dropdown selector button with `whitespace-nowrap`.
+      - **Actions (11%)**: Complete room for Schedule, Check, and Reject buttons without right-side clipping.
+    - Set table `min-w-[980px]` so all 7 columns preserve their alignment across standard and widescreen viewports.
+    - Added `whitespace-nowrap` on action buttons and status dropdowns to prevent awkward line wraps.
+
+* **What it does now:**
+  The candidate table has balanced column spacing: the large empty gap between Candidate and Applied Role is eliminated, job titles render on 1–2 clean lines, and the right-side Actions column displays fully without clipping.
+
+### 38. Eliminate Horizontal Scrollbar & Fit All Columns on One Screen
+
+* **What was the problem?**
+  On standard laptop screens (e.g. 1366x768), an artificial horizontal scrollbar ("sliding bar at the bottom") appeared beneath the candidate table because `min-w-[980px]` and `overflow-x-auto` forced the table wider than the container. Recruiters required all content to fit entirely in one screen with zero horizontal scrolling.
+
+* **How it was fixed:**
+  - **Removed Horizontal Overflow & Strict Single-Screen Fit ([`src/pages/RecruiterWebDashboard.jsx`](file:///c:/MyCode/RecruvateApp/Recruvate-App/src/pages/RecruiterWebDashboard.jsx)):**
+    - Removed `min-w-[980px]` and replaced `overflow-x-auto` with `overflow-x-hidden`.
+    - Configured `<table className="w-full text-left border-collapse table-fixed">` to guarantee the table stays strictly locked to 100% of the screen width.
+    - Optimized column proportions:
+      - **Candidate (20%)**: Compact avatar (`h-9 w-9`), name, and location.
+      - **Applied Role (21%)**: Role title with 2-line clamp and department.
+      - **Match (9%)**: Compact badge centered.
+      - **48h Clock (12%)**: Compact SLA urgency pill.
+      - **Video & CV (12%)**: Pitch & CV buttons side-by-side.
+      - **Pipeline Status (14%)**: Dropdown selector (`min-w-[124px]`).
+      - **Actions (12%)**: Schedule, Check, and Reject buttons.
+    - Reduced cell padding from `px-4/px-5` to `px-2/px-3.5` to reclaim horizontal space.
+
+* **What it does now:**
+  The candidate table fits completely on the screen with zero horizontal sliding bar at the bottom, perfectly aligned columns, and no awkward wrapping.
+
+### 39. Remove Harsh Borders from Candidate Stage Section Headers
+
+* **What was the problem?**
+  The stage group divider rows (`SHORTLISTED`, `INTERVIEW PROCESS`, `REJECTED CANDIDATES`) had harsh white horizontal border lines (`border-y border-border/80` and `border-rose-500/25`), creating a boxed-in and visually intrusive appearance right below the table header.
+
+* **How it was fixed:**
+  - **Clean, Borderless Section Rows ([`src/pages/RecruiterWebDashboard.jsx`](file:///c:/MyCode/RecruvateApp/Recruvate-App/src/pages/RecruiterWebDashboard.jsx)):**
+    - Removed `border-y`, `border-border/80`, and `border-rose-500/25` from the section header rows.
+    - Switched to subtle, seamless dark background tints (`bg-muted/30` and `bg-rose-950/20`) that blend into the card naturally without cutting harsh lines across the data.
+    - Removed borders from the count pill badges (`badgeColor`), keeping clean pill backgrounds and vibrant text.
+    - Softened row division borders (`divide-border/40`) across candidate rows for a refined finish.
+
+* **What it does now:**
+  The stage group headers render with a smooth, borderless aesthetic that organizes the candidate pipeline without visual clutter or harsh lines.
+
+### 40. Remove Stark White Borders from Schedule Interview & Post Job Modals
+
+* **What was the problem?**
+  In the "Schedule Interview Call" modal (and related dashboard modals), input fields (`Date`, `Time`, `Meeting Type`, and `Agenda & Note to Candidate`) as well as the `Cancel` button had high-contrast white borders (`border-input` and `border-border`) that clashed aggressively with the dark background theme.
+
+* **How it was fixed:**
+  - **Sleek Dark Theme Inputs & Buttons ([`src/pages/RecruiterWebDashboard.jsx`](file:///c:/MyCode/RecruvateApp/Recruvate-App/src/pages/RecruiterWebDashboard.jsx)):**
+    - Replaced harsh `border-input` with translucent, subtle borders (`border border-white/10`) and dark muted backgrounds (`bg-muted/40`).
+    - Styled inputs with subtle primary focus highlights (`focus:border-primary/50 focus:ring-1 focus:ring-primary/50`).
+    - Replaced the high-contrast `Cancel` button border with a soft `border-white/10 bg-white/5 hover:bg-white/10`.
+    - Modal card and divider line now use subtle `border-white/10` and `bg-[#161322]`.
+    - Applied the same clean styling across the Post Job modal and Candidate Notes textarea.
+
+* **What it does now:**
+  All modals render with a sleek, consistent dark theme without distracting stark white borders.
+
+### 41. UI/UX Refinement – Enterprise SaaS ATS Design (Linear / Ramp Quality)
+
+* **What was the problem?**
+  The Talent Workspace dashboard had an "AI-generated" look due to excessive rounded pills (`rounded-full`), loud gradient avatars (`brand-gradient`), stark 900-weight typography (`font-black`), oversized glowing box shadows, and inconsistent button heights and radii.
+
+* **How it was fixed:**
+  - **Typography (IBM Plex Sans & Proper Weight Hierarchy):**
+    - Imported `IBM Plex Sans` (`400;500;600;700`) via Google Fonts in [`index.html`](file:///c:/MyCode/RecruvateApp/Recruvate-App/index.html).
+    - Mapped `--font-heading`, `--font-body`, and `--font-display` to `'IBM Plex Sans'` in [`src/index.css`](file:///c:/MyCode/RecruvateApp/Recruvate-App/src/index.css).
+    - Enforced enterprise weights: Page headings (600), Candidate names (600), Applied roles (500), Table headers (500), Supporting info (400), Numerical values & match scores (600). Removed harsh `font-black` and `font-extrabold`.
+  - **Professional Data Table Design ([`src/pages/RecruiterWebDashboard.jsx`](file:///c:/MyCode/RecruvateApp/Recruvate-App/src/pages/RecruiterWebDashboard.jsx)):**
+    - Reduced excessive rounded containers (`rounded-xl border border-border/30 bg-card/60`).
+    - Added subtle horizontal dividers between candidate rows (`border-b border-border/20`, `divide-border/20`).
+    - Maintained consistent, compact row heights (`py-2.5 px-3.5`).
+    - Replaced loud gradient avatar pills with clean, enterprise initials badges (`h-8 w-8 rounded-lg bg-muted/70 border border-border/40 text-xs font-semibold text-foreground/80`).
+    - Secondary location and department text styled with subtle `text-[11px] text-muted-foreground font-normal`.
+    - Smooth row hover state: `hover:bg-muted/30 transition-colors`.
+  - **Refined Buttons & Status Indicators:**
+    - Standardized corner radii and heights: Pitch, CV, Schedule, Check, and X buttons unified to `h-7 rounded-md text-xs font-medium`.
+    - Replaced oversized match pills with compact enterprise badges (`rounded-md bg-emerald-500/10 border border-emerald-500/20 px-2 py-0.5 text-xs font-semibold text-emerald-400`).
+    - Replaced glowing 48h clock pills with clean, subtle bordered indicators (`rounded-md px-2 py-0.5 text-xs font-medium border`).
+    - Status dropdown button standardized to `h-7 rounded-md border text-xs font-medium` with a subtle stage indicator dot.
+  - **Controlled Color Palette:**
+    - Eliminated loud multi-color gradients (`brand-gradient`), oversized glowing dots (`shadow-[0_0_8px_...]`), and excessive background variations.
+    - Preserved dark theme and orange brand identity for primary actions and active navigation.
+  - **Linear-Style Section Headers:**
+    - Clean section dividers for Shortlisted, Interview Process, Offers, Joining Update, Applied, and Rejected Candidates.
+    - Subtle bullet dots (`h-1.5 w-1.5 rounded-full`), clean uppercase labels (`text-xs font-semibold uppercase tracking-wider`), and subtle count pills.
+  - **Segmented Pipeline Stage Tabs:**
+    - Replaced pill chips with enterprise segmented tabs (`rounded-lg px-3 py-1.5 text-xs font-medium`) with active orange styling and subtle count badges.
+
+* **What it does now:**
+  The Recruiter Web Dashboard looks like a modern, production-ready enterprise SaaS recruitment platform (Linear/Ramp level polish) with consistent typography, clean alignment, and refined visual hierarchy.
+
+### 42. Fix Search Icon Overlapping Placeholder Text in Pipeline Toolbar
+
+* **What was the problem?**
+  In the candidate pipeline filter toolbar, the magnifying glass icon was overlapping the "Search candidate name, role, or skills..." text due to an invalid Tailwind padding-left utility class (`pl-8.5`) that was not generating CSS, causing the input text to start at the left edge directly beneath the icon.
+
+* **How it was fixed:**
+  - **Corrected Left Padding & Icon Positioning ([`src/pages/RecruiterWebDashboard.jsx`](file:///c:/MyCode/RecruvateApp/Recruvate-App/src/pages/RecruiterWebDashboard.jsx)):**
+    - Updated the input padding to `pl-10` (40px), creating a clean 12px horizontal buffer between the search icon and the text.
+    - Added `pointer-events-none` to the `<Search />` icon so clicking anywhere on or around the icon focuses the text input.
+    - Set the icon position to `left-3.5` with `h-3.5 w-3.5` for balanced vertical and horizontal centering.
+
+* **What it does now:**
+  The search icon and input text are cleanly separated with balanced spacing and no visual overlap.
+
+### 43. Fix 48h SLA Clock Badge Overlapping "Pitch" Button
+
+* **What was the problem?**
+  When a candidate had an urgent SLA deadline (e.g., `<= 12 hours` remaining), the label rendered verbose text (`"6h left (Action Needed)"`). Because the 48h SLA table column was constrained to `12%` width with `whitespace-nowrap`, this 23-character string exceeded the column's cell width and spilled horizontally across the column boundary directly over the **Pitch** button.
+
+* **How it was fixed:**
+  - **Compact SLA Badge Label ([`src/pages/RecruiterWebDashboard.jsx`](file:///c:/MyCode/RecruvateApp/Recruvate-App/src/pages/RecruiterWebDashboard.jsx)):**
+    - Updated `getClockStatus` for `<= 12h` from `${Math.round(remaining)}h left (Action Needed)` to compact `${Math.round(remaining)}h left`.
+    - Added an explanatory tooltip (`title="Action Needed: 48h SLA response due soon"`) on the badge for full context without cluttering the row layout.
+  - **Optimized Column Proportions (`colgroup`):**
+    - Expanded the 48h Clock column width from `12%` to `14%` (`+24px` breathing room).
+    - Expanded the Video & CV column width from `12%` to `13%` (`+12px` breathing room).
+    - Reduced excess widths on Candidate (`19%`), Role (`20%`), and Match (`8%`) so the table columns total 100% cleanly.
+
+* **What it does now:**
+  All SLA statuses (`"Overdue"`, `"6h left"`, `"39h remaining"`, `"Closed"`) fit with generous padding inside their dedicated column, completely eliminating horizontal badge spillage or overlap onto the Pitch and CV buttons.
+
+---
+
 ## Summary of Commands to Run
 
 To run the app right now:

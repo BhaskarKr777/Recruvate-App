@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useRef } from "react";
+import React, { useState, useEffect, useRef, useMemo } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import { 
   Building2, 
@@ -19,7 +19,8 @@ import {
   MessageSquare, 
   UserCheck, 
   Send,
-  Monitor
+  Monitor,
+  Check
 } from "lucide-react";
 import BrandMark from "@/components/brand/BrandMark";
 import { base44 } from "@/api/base44Client";
@@ -98,6 +99,109 @@ export default function EmployerDashboard() {
       });
     });
   };
+
+  // Video Applications queue for swiping
+  const videoApps = useMemo(() => {
+    return applications.filter((a) => a.video_pitch_url || a.video_url);
+  }, [applications]);
+
+  // Swipe Left/Right Gesture States
+  const [swipeOffset, setSwipeOffset] = useState({ x: 0, y: 0 });
+  const [isSwiping, setIsSwiping] = useState(false);
+  const [swipeAnim, setSwipeAnim] = useState(null); // 'left' | 'right' | null
+  const touchStartRef = useRef({ x: 0, y: 0, time: 0 });
+
+  // Swipe Decision Handler: updates main DB & advances to next candidate
+  const handleSwipeDecision = async (decision) => {
+    if (!previewApp || swipeAnim) return;
+    const currentId = previewApp.id;
+    const candidateName = previewApp.candidate_name || previewApp.applicant_name || "Candidate";
+    const newStatus = decision === "shortlist" ? "shortlisted" : "rejected";
+
+    // 1. Trigger animated exit
+    setSwipeAnim(decision === "shortlist" ? "right" : "left");
+
+    // 2. Immediately update database
+    try {
+      await base44.entities.Application.update(currentId, { status: newStatus });
+      setApplications((prev) =>
+        prev.map((a) => (a.id === currentId ? { ...a, status: newStatus } : a))
+      );
+      showToast(
+        decision === "shortlist"
+          ? `${candidateName} Shortlisted!`
+          : `${candidateName} Declined`
+      );
+    } catch (err) {
+      console.warn("Failed to update status in DB:", err);
+      showToast("Error updating database");
+    }
+
+    // 3. Advance to next video pitch candidate smoothly
+    setTimeout(() => {
+      const currentIndex = videoApps.findIndex((a) => a.id === currentId);
+      const nextCandidate = videoApps[currentIndex + 1] || null;
+
+      setSwipeOffset({ x: 0, y: 0 });
+      setSwipeAnim(null);
+
+      if (nextCandidate) {
+        setPreviewApp(nextCandidate);
+      } else {
+        closePreview();
+        showToast("All candidate video pitches reviewed!");
+      }
+    }, 240);
+  };
+
+  // Touch and Mouse Gesture Handlers
+  const handleTouchStart = (e) => {
+    if (previewType !== "video" || swipeAnim) return;
+    const touch = e.touches ? e.touches[0] : e;
+    touchStartRef.current = { x: touch.clientX, y: touch.clientY, time: Date.now() };
+    setIsSwiping(true);
+  };
+
+  const handleTouchMove = (e) => {
+    if (!isSwiping || previewType !== "video" || swipeAnim) return;
+    const touch = e.touches ? e.touches[0] : e;
+    const dx = touch.clientX - touchStartRef.current.x;
+    const dy = touch.clientY - touchStartRef.current.y;
+    setSwipeOffset({ x: dx, y: dy * 0.15 });
+  };
+
+  const handleTouchEnd = () => {
+    if (!isSwiping || previewType !== "video" || swipeAnim) return;
+    setIsSwiping(false);
+    const dx = swipeOffset.x;
+    const elapsed = Date.now() - touchStartRef.current.time;
+    const isFlick = Math.abs(dx) > 35 && elapsed < 280;
+
+    if (dx > 70 || (isFlick && dx > 0)) {
+      handleSwipeDecision("shortlist");
+    } else if (dx < -70 || (isFlick && dx < 0)) {
+      handleSwipeDecision("decline");
+    } else {
+      setSwipeOffset({ x: 0, y: 0 });
+    }
+  };
+
+  // Keyboard Arrow Navigation (Left = Decline, Right = Shortlist)
+  useEffect(() => {
+    const handleKeyDown = (e) => {
+      if (previewApp && previewType === "video" && !swipeAnim) {
+        if (e.key === "ArrowRight") {
+          e.preventDefault();
+          handleSwipeDecision("shortlist");
+        } else if (e.key === "ArrowLeft") {
+          e.preventDefault();
+          handleSwipeDecision("decline");
+        }
+      }
+    };
+    window.addEventListener("keydown", handleKeyDown);
+    return () => window.removeEventListener("keydown", handleKeyDown);
+  }, [previewApp, previewType, swipeAnim, videoApps]);
 
   // New Job Form State
   const [newTitle, setNewTitle] = useState("");
@@ -203,7 +307,18 @@ export default function EmployerDashboard() {
 
   // Filtered applicants
   const filteredApps = applications.filter((app) => {
-    const matchesStatus = statusFilter === "all" || app.status === statusFilter;
+    let matchesStatus = true;
+    if (statusFilter === "shortlisted") {
+      matchesStatus = app.status === "shortlisted";
+    } else if (statusFilter === "interview") {
+      matchesStatus = app.status === "interview" || app.status === "interviewing" || app.status === "scheduled";
+    } else if (statusFilter === "offered") {
+      matchesStatus = app.status === "offered" || app.status === "offer_made" || app.status === "offer";
+    } else if (statusFilter === "joining") {
+      matchesStatus = app.status === "joining" || app.status === "accepted" || app.status === "hired" || app.status === "joined";
+    } else {
+      matchesStatus = true;
+    }
     const matchesQuery = !searchQuery || 
       (app.candidate_name || "").toLowerCase().includes(searchQuery.toLowerCase()) ||
       (app.job_title || "").toLowerCase().includes(searchQuery.toLowerCase());
@@ -368,17 +483,23 @@ export default function EmployerDashboard() {
 
             {/* Horizontal Filter Chips */}
             <div className="flex items-center gap-1.5 overflow-x-auto pb-1 no-scrollbar text-xs">
-              {["all", "pending", "shortlisted", "interview", "offered", "rejected"].map((st) => (
+              {[
+                { key: "all", label: "All" },
+                { key: "shortlisted", label: "Shortlisted" },
+                { key: "interview", label: "Interview" },
+                { key: "offered", label: "Offers" },
+                { key: "joining", label: "Joining" },
+              ].map((st) => (
                 <button
-                  key={st}
-                  onClick={() => setStatusFilter(st)}
-                  className={`shrink-0 rounded-full px-3 py-1 text-[11px] font-bold capitalize transition ${
-                    statusFilter === st
-                      ? "bg-primary text-white"
+                  key={st.key}
+                  onClick={() => setStatusFilter(st.key)}
+                  className={`shrink-0 rounded-full px-3 py-1 text-[11px] font-bold transition ${
+                    statusFilter === st.key
+                      ? "bg-primary text-white shadow-xs"
                       : "bg-card text-foreground/70 shadow-xs hover:bg-muted hover:text-foreground"
                   }`}
                 >
-                  {st}
+                  {st.label}
                 </button>
               ))}
             </div>
@@ -674,14 +795,36 @@ export default function EmployerDashboard() {
           onClick={closePreview}
         >
           <div
-            className={`relative w-full max-w-sm rounded-3xl bg-card p-5 space-y-3.5 shadow-2xl transition-all duration-250 ease-out ${
+            className={`relative w-full max-w-sm rounded-3xl bg-card border-0 outline-none p-5 space-y-3.5 shadow-2xl select-none ${
               popupAnimationState === "opening" || popupAnimationState === "closing"
                 ? "scale-95 opacity-0 translate-y-2"
                 : popupAnimationState === "switching"
                 ? "scale-[0.98] opacity-40 duration-150"
                 : "scale-100 opacity-100 translate-y-0"
             }`}
+            style={
+              previewType === "video"
+                ? {
+                    transform: `translate3d(${
+                      swipeAnim === "right" ? 480 : swipeAnim === "left" ? -480 : swipeOffset.x
+                    }px, ${swipeOffset.y}px, 0) rotate(${
+                      swipeAnim === "right" ? 18 : swipeAnim === "left" ? -18 : swipeOffset.x * 0.05
+                    }deg)`,
+                    opacity: swipeAnim ? 0 : 1,
+                    transition: isSwiping
+                      ? "none"
+                      : "transform 0.24s cubic-bezier(0.16, 1, 0.3, 1), opacity 0.22s ease-out",
+                  }
+                : undefined
+            }
             onClick={(e) => e.stopPropagation()}
+            onTouchStart={handleTouchStart}
+            onTouchMove={handleTouchMove}
+            onTouchEnd={handleTouchEnd}
+            onMouseDown={handleTouchStart}
+            onMouseMove={handleTouchMove}
+            onMouseUp={handleTouchEnd}
+            onMouseLeave={handleTouchEnd}
           >
             {/* Header: Candidate Info & Exclusive Switcher Tabs */}
             <div className="flex items-center justify-between pb-3">
@@ -736,36 +879,60 @@ export default function EmployerDashboard() {
               popupAnimationState === "switching" ? "opacity-0" : "opacity-100"
             }`}>
               {previewType === "video" ? (
-                <div className="space-y-3">
-                  <div className="relative aspect-video w-full overflow-hidden rounded-2xl bg-black shadow-inner">
+                <div className="space-y-3 relative">
+                  {/* Swipe Decision Stamp: SHORTLIST */}
+                  {swipeOffset.x > 8 && (
+                    <div
+                      className="absolute top-3 right-3 z-30 pointer-events-none rounded-xl border-0 outline-none bg-emerald-500/35 backdrop-blur-md px-3.5 py-1.5 font-heading text-xs font-black uppercase tracking-wider text-emerald-400 rotate-12 shadow-2xl flex items-center gap-1.5 transition-opacity"
+                      style={{ opacity: Math.min(1, Math.max(0, swipeOffset.x / 45)) }}
+                    >
+                      <Check className="h-4 w-4 stroke-[3]" />
+                      <span>SHORTLIST</span>
+                    </div>
+                  )}
+
+                  {/* Swipe Decision Stamp: DECLINE */}
+                  {swipeOffset.x < -8 && (
+                    <div
+                      className="absolute top-3 left-3 z-30 pointer-events-none rounded-xl border-0 outline-none bg-rose-500/35 backdrop-blur-md px-3.5 py-1.5 font-heading text-xs font-black uppercase tracking-wider text-rose-400 -rotate-12 shadow-2xl flex items-center gap-1.5 transition-opacity"
+                      style={{ opacity: Math.min(1, Math.max(0, -swipeOffset.x / 45)) }}
+                    >
+                      <X className="h-4 w-4 stroke-[3]" />
+                      <span>DECLINE</span>
+                    </div>
+                  )}
+
+                  {/* Video Player */}
+                  <div className="relative aspect-video w-full overflow-hidden rounded-2xl bg-black border-0 outline-none shadow-inner cursor-grab active:cursor-grabbing">
                     <video
                       key={previewApp.id}
                       src={previewApp.video_pitch_url || previewApp.video_url}
                       controls
                       autoPlay
                       playsInline
-                      className="h-full w-full object-contain"
+                      className="h-full w-full object-contain pointer-events-auto border-0 outline-none"
                     />
                   </div>
-                  <div className="grid grid-cols-2 gap-2">
-                    <button
-                      onClick={() => {
-                        handleStatusChange(previewApp.id, "shortlisted");
-                        closePreview();
-                      }}
-                      className="rounded-xl brand-gradient py-2 text-xs font-bold text-white shadow-sm"
+
+                  {/* Swipe Navigation Cue */}
+                  <div className="flex items-center justify-between text-[11px] font-bold text-foreground/50 px-1 pt-1">
+                    <span
+                      onClick={() => handleSwipeDecision("decline")}
+                      className="flex items-center gap-1 hover:text-rose-400 transition cursor-pointer"
                     >
-                      Shortlist Candidate
-                    </button>
-                    <button
-                      onClick={() => {
-                        handleStatusChange(previewApp.id, "rejected");
-                        closePreview();
-                      }}
-                      className="rounded-xl bg-muted py-2 text-xs font-bold text-foreground/70 hover:bg-muted/80"
+                      Swipe Left (Decline)
+                    </span>
+                    {videoApps.findIndex((a) => a.id === previewApp.id) >= 0 && (
+                      <span className="text-foreground/35 font-medium">
+                        {videoApps.findIndex((a) => a.id === previewApp.id) + 1} of {videoApps.length}
+                      </span>
+                    )}
+                    <span
+                      onClick={() => handleSwipeDecision("shortlist")}
+                      className="flex items-center gap-1 hover:text-emerald-400 transition cursor-pointer"
                     >
-                      Decline
-                    </button>
+                      Swipe Right (Shortlist)
+                    </span>
                   </div>
                 </div>
               ) : (
