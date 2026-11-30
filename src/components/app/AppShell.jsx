@@ -59,7 +59,7 @@ export default function AppShell() {
     <AppContext.Provider value={{ profile, setProfile, reloadProfile: loadProfile, user }}>
       <div className="flex h-[100dvh] flex-col bg-background">
         <header
-          className="z-30 border-b border-border/70 bg-background/92 backdrop-blur-md"
+          className="z-30 bg-background/85 backdrop-blur-xl border-b border-white/[0.08] transition-all"
           style={{ paddingTop: "env(safe-area-inset-top, 0px)" }}
         >
           <div className="mx-auto flex w-full max-w-md items-center justify-between px-5 py-3">
@@ -67,12 +67,6 @@ export default function AppShell() {
               <BrandMark size="sm" />
             </Link>
             <div className="flex items-center gap-2">
-              <Link
-                to="/employer/dashboard"
-                className="rounded-full border border-primary/25 bg-primary/10 px-2.5 py-1 text-[10px] font-extrabold uppercase tracking-wider text-primary hover:bg-primary hover:text-white transition press"
-              >
-                Hiring Mode →
-              </Link>
               <NotificationBell user={user} />
             </div>
           </div>

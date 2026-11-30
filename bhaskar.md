@@ -717,6 +717,195 @@ This file explains in **simple words**:
 * **What it does now:**
   All SLA statuses (`"Overdue"`, `"6h left"`, `"39h remaining"`, `"Closed"`) fit with generous padding inside their dedicated column, completely eliminating horizontal badge spillage or overlap onto the Pitch and CV buttons.
 
+### 44. Final End-to-End Enterprise Flow Integration (HR Portal, Job Posting & Candidate Search)
+
+* **What was the requirement?**
+  The user provided a complete reference codebase (`recruvate-app-site-fixed_2.zip`) and requested a single unified, production-ready demo flow:
+  1. **Landing Page (`/` and `/landing`):** The final modern enterprise entry point for both employers and job seekers.
+  2. **HR Login (`/employer/login` and `/hr/login`):** Multi-step enterprise sign-in with Login ID (`demo-hr`), salted SHA-256 password hash, math captcha, 2FA OTP verification (`123456`), and 1-click HR instant demo access.
+  3. **Candidate Search (`/recruiter/dashboard` -> Search Tab):** 11-field ATS search engine (Keywords, Qualification, Experience Min/Max, Notice Period, Industry, Skills, Previous Company, CTC Min/Max, Designation, Can Join By Month, Current/Preferred Location).
+  4. **Privacy Protection & Contact Unmasking:** Candidate phone and email remain masked (`•••••••••• · ••••••••@••••`) until the recruiter clicks "Unlock Contact", which persists in `localStorage` and logs an audit trail event.
+  5. **Candidate Profile & 3-Panel Media Review Modal:** Direct communication buttons (Schedule Call, WhatsApp, Call, Google Meet) + Video Pitch player + interactive CV document viewer + ATS Match breakdown bars.
+  6. **Job Posting:** Quick-action `+ Post Job` modal and active vacancies management.
+  7. **Team & Role Access:** Super Admin controls with permission checkboxes (`Post jobs`, `View candidates`, `Unlock contacts`, `Schedule calls`).
+  8. **Activity Audit Logs:** Live timestamped record of all recruiter actions.
+  9. **Theme Integrity:** Strictly adheres to the dark theme (`#161322`), brand orange (`#EE5F2B`), IBM Plex Sans typography hierarchy, and enterprise SaaS styling (Linear / Ramp polish).
+
+* **How it was implemented:**
+  - **Landing Page ([`src/pages/Landing.jsx`](file:///c:/MyCode/RecruvateApp/Recruvate-App/src/pages/Landing.jsx)):**
+    - Redesigned with responsive full-width layout, dual portal access cards (HR Workspace vs Candidate Portal), 1-click instant demo launcher buttons, enterprise feature pillars, and legal footer links.
+  - **HR Enterprise Login ([`src/pages/EmployerLogin.jsx`](file:///c:/MyCode/RecruvateApp/Recruvate-App/src/pages/EmployerLogin.jsx)):**
+    - Rebuilt with Login ID `demo-hr`, password with show/hide toggle, dynamic math captcha (`a + b`), 2FA OTP verification, 1-click instant HR demo sign-in for Priya Sharma, and fallback routing.
+  - **Recruiter Web Dashboard ([`src/pages/RecruiterWebDashboard.jsx`](file:///c:/MyCode/RecruvateApp/Recruvate-App/src/pages/RecruiterWebDashboard.jsx)):**
+    - **Horizontal Navigation Tabs:** Pipeline, Candidate Search, Active Vacancies, Video Pitch Theater, Team & Access, Activity Logs, Hiring Insights, and `+ Post Job`.
+    - **11-Field Filter Engine:** Collapsible filter accordion with live active filter count pill and "Clear all filters" button.
+    - **Candidate Privacy Shield:** Unmasked phone/email with click-to-call (`tel:`) and click-to-email (`mailto:`) for unlocked candidates; masked with lock icon and `Unlock Contact` button for locked profiles.
+    - **Candidate Detail Modal:** 3-panel media review (60s video pitch player, interactive CV viewer iframe with "Open CV in new tab", and ATS category progress bars) + direct WhatsApp, Call, and Google Meet integration.
+    - **Team & Access Control:** Super Admin summary card, invite member form with 4 granular permission toggles, and active member deletion.
+    - **Activity Logs:** Audit trail with live search and timestamped event logging.
+  - **App Frame & Routing ([`src/App.jsx`](file:///c:/MyCode/RecruvateApp/Recruvate-App/src/App.jsx)):**
+    - Added `/hr`, `/hr/login`, `/hr/dashboard` aliases, and updated `isWidePage` so desktop routes span full container width without mobile wrapper clipping.
+  - **Static Assets:**
+    - Transferred legal notices (`/legal/privacy.html`, `/legal/terms.html`, `/legal/security.html`) and `/public/eye.js` to `public/`.
+
+* **What it does now:**
+  The application provides a seamless, high-polish end-to-end recruiter workflow: Recruiter arrives at the landing page -> logs in with 2FA OTP -> manages candidate pipeline -> searches talent using the 11-field engine -> unmasks contacts and launches direct WhatsApp/Meet/Call -> posts jobs -> manages recruiter permissions and views real-time audit logs, all within a unified dark enterprise theme.
+
+### 45. Restore Centered Mobile Landing Page as Requested
+
+* **What was the requirement?**
+  The user provided a screenshot of the preferred landing page (`media_1796036249970_7d6ce2c3.png`) showing the centered mobile app frame:
+  - Header: `BrandMark` (`HR's Universe / BY RECRUVATE`) + `⚡ 48H CLOCK` badge.
+  - Hero: `⚡ A Recruvate Spotlight Series` badge, `Careers with a human voice.`, and subtitle.
+  - Choose Your Experience:
+    - `I'm Looking for a Job` -> links to candidate portal (`/login`).
+    - `I'm Hiring Talent` (`HR MODE`) -> links to HR portal (`/employer/login`).
+  - Why Recruvate Works: 3 feature cards (60s Video Pitch, Guaranteed 48h Clock, Verified Employers).
+  - Platform Metrics: 2x2 grid (15,000+ Placed, 500+ Companies, 48h Clock, 95% Matching).
+  - Footer: `"Let's talk careers · Pan India · Serving clients since 2017"`.
+
+* **How it was implemented:**
+  - **Landing Page ([`src/pages/Landing.jsx`](file:///c:/MyCode/RecruvateApp/Recruvate-App/src/pages/Landing.jsx)):**
+    - Updated to exactly match the requested mobile-first visual layout.
+  - **App Frame Shell ([`src/App.jsx`](file:///c:/MyCode/RecruvateApp/Recruvate-App/src/App.jsx)):**
+    - Set `isWebDashboard` exclusively for desktop widescreen recruiter routes (`/recruiter/*`, `/employer/web`, `/hr/dashboard`), ensuring `/` and `/landing` render in the sleek centered `max-w-md` shell with dark canvas sidebars as shown in the screenshot.
+
+* **What it does now:**
+  Visiting `http://127.0.0.1:5173/` or `/landing` renders the exact centered landing page from the screenshot, with direct navigation to both candidate and HR workflows.
+
+### 46. Remove Borders & Elevate UI with App-Style Animations
+
+* **What was the problem?**
+  The user requested removing harsh container borders and adding mobile app-style visual design and animations:
+  - The centered mobile shell in `AppFrame` had vertical side borders (`border-x border-border/30`) that created rigid visual box outlines.
+  - The header, persona selector cards, feature cards, and platform metrics container in `Landing.jsx` had stark `border border-border` lines.
+  - The UI lacked native app micro-interactions (press state springs, ambient background glow, live status pulse).
+
+* **How it was fixed:**
+  - **App Shell ([`src/App.jsx`](file:///c:/MyCode/RecruvateApp/Recruvate-App/src/App.jsx)):**
+    - Removed `border-x border-border/30` from the centered container.
+    - Added a deep floating elevation (`shadow-[0_0_80px_rgba(0,0,0,0.7)]`) on the `#0d0c14` canvas for a seamless, floating mobile preview.
+  - **Landing Page ([`src/pages/Landing.jsx`](file:///c:/MyCode/RecruvateApp/Recruvate-App/src/pages/Landing.jsx)):**
+    - **Borderless Depth & Elevation:** Removed all harsh borders (`border`, `border-b`, `border-border`, `border-primary/20`) in favor of smooth elevation surfaces (`bg-card/85` with soft ambient shadows `shadow-[0_4px_24px_-4px_rgba(0,0,0,0.35)]`).
+    - **Ambient Radial App Aura:** Added a soft radial glow (`bg-primary/12 blur-3xl`) behind the hero section.
+    - **Frosted App Header:** Borderless frosted blur navigation (`bg-background/80 backdrop-blur-xl`) with a live pulsing ping indicator on the 48h clock badge.
+    - **Spring-Like Touch Interactions:** Added `active:scale-[0.98]` tactile press response on cards and buttons.
+    - **Micro-Interactions:** Added chevron nudge animation on hover/touch (`group-hover:translate-x-1`) and icon scale (`group-hover:scale-105`).
+    - **Staggered Smooth Entrance:** Staggered `animate-in fade-in slide-in-from-bottom-*` transitions across hero, experience cards, feature highlights, and platform metrics.
+
+* **What it does now:**
+  The landing page feels like a native mobile app: completely borderless, floating smoothly on the dark canvas with soft shadows, tactile spring interactions, and responsive micro-animations.
+
+### 47. Remove "Hiring Mode →" Button from Candidate App Header
+
+* **What was the problem?**
+  In the candidate portal view (`/`, `/process`, `/profile`), the top header displayed an orange `"Hiring Mode →"` button next to the notification bell icon. The user requested removing this button so the candidate app header stays clean and uncluttered.
+
+* **How it was fixed:**
+  - **Candidate App Header ([`src/components/app/AppShell.jsx`](file:///c:/MyCode/RecruvateApp/Recruvate-App/src/components/app/AppShell.jsx)):**
+    - Removed the `<Link to="/employer/dashboard">Hiring Mode →</Link>` button from the header navigation bar.
+    - Cleaned up the header border (`border-b border-border/70` replaced with seamless `bg-background/85 backdrop-blur-xl`).
+
+* **What it does now:**
+  The candidate app header only displays the brand logo on the left and the notification bell on the right, removing the unwanted "Hiring Mode" button.
+
+### 48. Remove "Quick Demo Review" & "Candidate Portal →" from HR Login
+
+* **What was the problem?**
+  In the HR / Recruiter login page (`/employer/login` / `/hr/login`), the user requested removing:
+  1. The `"Candidate Portal →"` link in the top-right of the header.
+  2. The `"QUICK DEMO REVIEW"` box containing `"1-Click HR Login (Priya Sharma · Lead Recruiter)"` and the `"Or enter credentials"` divider.
+  3. Cleaned up harsh container borders to maintain the borderless app aesthetic.
+
+* **How it was fixed:**
+  - **HR Login Page ([`src/pages/EmployerLogin.jsx`](file:///c:/MyCode/RecruvateApp/Recruvate-App/src/pages/EmployerLogin.jsx)):**
+    - Removed the top-right `<Link to="/login">Candidate Portal →</Link>` from the header.
+    - Removed the "Quick Demo Review" banner and 1-Click login button, along with the divider line.
+    - Upgraded the card container to borderless soft elevation (`bg-card/85` with `shadow-[0_4px_28px_-4px_rgba(0,0,0,0.35)]`), removing rigid border outlines.
+
+* **What it does now:**
+  The HR Login page displays a focused, professional credentials form (Login ID `demo-hr`, password with eye toggle, math captcha, and 2FA OTP verification) without any demo shortcuts or candidate portal cross-links.
+
+### 49. Add Modern Hairline Borders to Headers and Footers
+
+* **What was the problem?**
+  Following the removal of harsh high-contrast borders, headers and footers lacked a refined visual boundary separating them from the scrolling content. The user requested adding "good modern borders" to both headers and footers across the application.
+
+* **How it was fixed:**
+  - **Replaced harsh lines with premium hairline dividers (`border-white/[0.08]` and `border-white/[0.06]`):**
+    - **Landing Page ([`src/pages/Landing.jsx`](file:///c:/MyCode/RecruvateApp/Recruvate-App/src/pages/Landing.jsx)):**
+      - Header: Added `border-b border-white/[0.08]` with frosted `backdrop-blur-xl bg-background/80`.
+      - Footer: Added `border-t border-white/[0.08] pt-4 pb-4` to cleanly frame the footer text.
+    - **HR Login Page ([`src/pages/EmployerLogin.jsx`](file:///c:/MyCode/RecruvateApp/Recruvate-App/src/pages/EmployerLogin.jsx)):**
+      - Header: Added `border-b border-white/[0.08]` below the logo mark.
+      - Footer: Added `border-t border-white/[0.08]` above the legal policy links.
+    - **Candidate Portal Header ([`src/components/app/AppShell.jsx`](file:///c:/MyCode/RecruvateApp/Recruvate-App/src/components/app/AppShell.jsx)):**
+      - Header: Added `border-b border-white/[0.08]` with `bg-background/85 backdrop-blur-xl`.
+    - **Candidate Bottom Navigation ([`src/components/app/BottomNav.jsx`](file:///c:/MyCode/RecruvateApp/Recruvate-App/src/components/app/BottomNav.jsx)):**
+      - Replaced stark `border-border` with sleek `border-t border-white/[0.08]` and `backdrop-blur-xl`.
+    - **Mobile App Frame Shell ([`src/App.jsx`](file:///c:/MyCode/RecruvateApp/Recruvate-App/src/App.jsx)):**
+      - Added ultra-subtle `border-x border-white/[0.06]` to give a clean, device-like phone bezel silhouette against the dark `#0d0c14` canvas.
+
+* **What it does now:**
+  Headers and footers now have crisp, ultra-subtle hairline dividers that provide clear structure and polish without harsh visual noise.
+
+### 50. Complete HR Portal Implementation in Theme & Seamless Talent Workspace Routing
+
+* **What was the requirement?**
+  The user provided 5 screenshots of the complete HR Portal (`/hr/index.html`):
+  1. **Dashboard Tab (Image 1 & 2):**
+     - Verification banner with "Demo: mark company verified" button.
+     - "Welcome, Recruvate HR" and last login status.
+     - "Search candidates by keywords" bar that routes directly to candidate search.
+     - 4 Quick Stat tiles: Jobs posted, Candidates viewed, Contacts unlocked, Calls scheduled.
+     - Verification status stepper: Trial, Documents submitted, Physical verification, Verified.
+     - "Post a job with video" (Title, Location, Video upload, Post job button).
+     - "Your openings": current vacancies list with a prominent **"Manage"** button that opens Talent Management.
+     - "Additional support" cards: Privacy, BGV, End-to-end tracking, and Logs.
+  2. **Top Navigation Tabs with Requested Talent Workspace Option:**
+     - Beside "Dashboard", added the requested option **"Talent Workspace"** linking to `http://localhost:5173/recruiter/dashboard`.
+  3. **Candidates Tab (Image 3):**
+     - 11-filter candidate search engine with rich real applicant data, masked contacts, and candidate detail modal.
+  4. **Team and access Tab (Image 4):**
+     - Super Admin card and invite member form with permission checkboxes.
+  5. **Logs Tab (Image 5):**
+     - Timestamped activity audit logs.
+  6. **Theme & Polish:**
+     - Must follow our dark theme (`#0D0B14`, `#161322`, `#EE5F2B`, hairline dividers `border-white/[0.08]`).
+
+* **How it was implemented:**
+  - **HR Portal ([`src/pages/EmployerDashboard.jsx`](file:///c:/MyCode/RecruvateApp/Recruvate-App/src/pages/EmployerDashboard.jsx)):**
+    - Rebuilt from the ground up to render all 4 portal views + the requested **Talent Workspace** navigation tab.
+    - Added the **Manage Talent Pipeline** button on every active opening in "Your Openings", linking directly to `/recruiter/dashboard?job=${job.id}`.
+    - Integrated candidate keyword search from the Dashboard directly into the 11-criteria candidate search tab.
+  - **Talent Workspace Bidirectional Link ([`src/pages/RecruiterWebDashboard.jsx`](file:///c:/MyCode/RecruvateApp/RecruiterWebDashboard.jsx)):**
+    - Added `← HR Portal Dashboard` in the top floating navbar to return to the HR Portal at any time.
+    - Added query parameter support (`?job=...`) so clicking "Manage" opens the exact job's applicants and 5-stage pipeline.
+  - **Routing & Authentication ([`src/App.jsx`](file:///c:/MyCode/RecruvateApp/Recruvate-App/src/App.jsx) & [`src/pages/EmployerLogin.jsx`](file:///c:/MyCode/RecruvateApp/Recruvate-App/src/pages/EmployerLogin.jsx)):**
+    - Configured `/employer/dashboard` and `/hr/dashboard` to render this widescreen HR portal.
+    - Updated HR Login to automatically redirect directly to `/employer/dashboard` upon verification.
+
+* **What it does now:**
+  When HR logs in, they land directly on the complete HR Portal matching all 5 screenshots in our dark theme. From the top bar or by clicking "Manage" on any job opening, recruiters can open the Talent Management workspace (`/recruiter/dashboard`) and jump back seamlessly.
+
+---
+
+### 51. Floating Modern Navbar Alignment on Employer Dashboard (`/employer/dashboard`)
+
+* **What was asked:**
+  The user requested: *"can we have same navbar like this in this http://localhost:5173/employer/dashboard i am talking about design"* with a screenshot of the floating pill header from `/recruiter/dashboard` featuring the `BrandMark`, navigation button, `PS` avatar chip with Priya Sharma / Lead Recruiter typography, and `HR Mode` / `Log out` controls.
+
+* **How it was implemented:**
+  - In [`src/pages/EmployerDashboard.jsx`](file:///c:/MyCode/RecruvateApp/Recruvate-App/src/pages/EmployerDashboard.jsx), replaced the edge-to-edge `sticky top-0` header with the modern floating navbar container:
+    - Floating pill layout: `sticky top-4 z-40 mx-auto w-[calc(100%-2rem)] sm:w-[calc(100%-3rem)] max-w-6xl rounded-xl bg-card/80 backdrop-blur-xl px-5 py-3 border border-border/30 shadow-xs`.
+    - Left side: Brand mark (`HR's Universe BY RECRUVATE`) alongside the shortcut button to `Talent Workspace` with an orange arrow icon.
+    - Right side: Recruiter profile card with square `PS` avatar (`rounded-lg bg-muted/70 border border-border/40`), Priya Sharma / Lead Recruiter typography, an `HR Mode` badge, and the `Log out` action.
+  - Verified visual design parity between `/employer/dashboard` and `/recruiter/dashboard`.
+  - Typecheck and build validated cleanly (0 errors).
+
+* **What it does now:**
+  Both `/employer/dashboard` and `/recruiter/dashboard` now share the exact same modern floating navbar aesthetic, providing consistent navigation, recruiter identity chips, and cross-dashboard navigation.
+
 ---
 
 ## Summary of Commands to Run

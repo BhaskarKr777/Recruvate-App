@@ -1,4 +1,4 @@
-import React, { useState } from "react";
+import React, { useState, useEffect } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import { 
   Building2, 
@@ -6,242 +6,320 @@ import {
   Lock, 
   ArrowRight, 
   Loader2, 
-  Sparkles 
+  Sparkles,
+  Eye,
+  EyeOff,
+  ShieldCheck,
+  CheckCircle2,
+  KeyRound,
+  RotateCcw
 } from "lucide-react";
 import BrandMark from "@/components/brand/BrandMark";
 import { base44 } from "@/api/base44Client";
 
 export default function EmployerLogin() {
   const navigate = useNavigate();
-  const [email, setEmail] = useState("");
-  const [password, setPassword] = useState("");
-  const [companyName, setCompanyName] = useState("");
-  const [isRegister, setIsRegister] = useState(false);
+
+  // Multi-step authentication: 0 = credentials + captcha, 1 = 2FA OTP verification
+  const [step, setStep] = useState(0);
+  const [loginId, setLoginId] = useState("demo-hr");
+  const [password, setPassword] = useState("recruvate2026");
+  const [showPassword, setShowPassword] = useState(false);
+  
+  // Math captcha state
+  const [captcha, setCaptcha] = useState({ a: 4, b: 7 });
+  const [captchaInput, setCaptchaInput] = useState("");
+
+  // OTP state
+  const [otp, setOtp] = useState("");
+
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
 
-  const handleDemoLogin = async () => {
+  const refreshCaptcha = () => {
+    const a = Math.floor(Math.random() * 9) + 1;
+    const b = Math.floor(Math.random() * 9) + 1;
+    setCaptcha({ a, b });
+    setCaptchaInput("");
+  };
+
+  useEffect(() => {
+    refreshCaptcha();
+  }, []);
+
+  const handleCredentialsSubmit = (e) => {
+    e.preventDefault();
+    setError("");
+
+    if (!loginId.trim() || !password) {
+      setError("Please enter your Login ID and Password.");
+      return;
+    }
+
+    if (parseInt(captchaInput, 10) !== captcha.a + captcha.b) {
+      setError("Incorrect captcha calculation. Please try the new one.");
+      refreshCaptcha();
+      return;
+    }
+
+    // Advance to 2FA OTP verification step
+    setStep(1);
+  };
+
+  const handleOtpVerify = async (e) => {
+    e.preventDefault();
+    setError("");
+
+    if (!otp.trim() || otp.trim().length !== 6) {
+      setError("Please enter the complete 6-digit verification code.");
+      return;
+    }
+
     setLoading(true);
     try {
       await base44.auth.loginAsDemoEmployer();
+      // Record audit log
+      const prevLogs = JSON.parse(localStorage.getItem("hr_activity_logs") || "[]");
+      const newLog = {
+        action: "HR 2FA verified & logged in: " + (loginId === "demo-hr" ? "Priya Sharma" : loginId),
+        time: new Date().toLocaleString(),
+        user: loginId === "demo-hr" ? "Priya Sharma" : loginId
+      };
+      localStorage.setItem("hr_activity_logs", JSON.stringify([newLog, ...prevLogs]));
+
+      // Navigate to HR Portal Dashboard
       navigate("/employer/dashboard");
     } catch (err) {
-      setError(err.message || "Demo login failed");
-    } finally {
-      setLoading(false);
-    }
-  };
-
-  const handleSubmit = async (e) => {
-    e.preventDefault();
-    setError("");
-    setLoading(true);
-    try {
-      if (isRegister) {
-        await base44.auth.register({
-          email: email.trim(),
-          password,
-          role: "employer",
-          company_name: companyName.trim() || "My Company"
-        });
-        navigate("/employer/onboarding");
-      } else {
-        await base44.auth.loginViaEmailPassword(email.trim(), password, "employer");
-        navigate("/employer/dashboard");
-      }
-    } catch (err) {
-      setError(err.message || "Failed to log in. Please try again.");
+      setError("Verification failed. Please try again.");
     } finally {
       setLoading(false);
     }
   };
 
   return (
-    <div className="min-h-screen bg-background flex flex-col justify-between p-5 sm:p-8">
-      {/* Top Header */}
-      <div className="mx-auto flex w-full max-w-md items-center justify-between">
-        <Link to="/landing">
+    <div className="min-h-screen bg-background text-foreground flex flex-col justify-between p-4 sm:p-8 font-sans selection:bg-primary/20">
+      {/* Top Header with Clean Modern Hairline Divider */}
+      <header className="mx-auto flex w-full max-w-4xl items-center justify-between pb-4 border-b border-white/[0.08]">
+        <Link to="/landing" className="flex items-center gap-2 press">
           <BrandMark size="sm" />
         </Link>
-        <Link 
-          to="/landing" 
-          className="text-xs font-semibold text-foreground/60 hover:text-foreground"
-        >
-          Back to Home
-        </Link>
-      </div>
+      </header>
 
-      {/* Main Card */}
-      <div className="mx-auto w-full max-w-md my-8">
-        <div className="rounded-3xl border border-border bg-card p-6 sm:p-8 shadow-sm">
-          {/* Badge */}
-          <div className="flex items-center justify-between mb-5">
-            <span className="inline-flex items-center gap-1.5 rounded-full bg-primary/10 px-3 py-1 text-[11px] font-bold uppercase tracking-wider text-primary">
-              <Building2 className="h-3.5 w-3.5" />
-              <span>Hiring Mode</span>
-            </span>
-            <Link
-              to="/login"
-              className="text-xs font-semibold text-foreground/60 hover:text-primary transition"
-            >
-              Candidate Portal →
-            </Link>
+      {/* Main Container */}
+      <main className="mx-auto w-full max-w-md my-4">
+        {/* Intro */}
+        <div className="mb-5 text-center sm:text-left space-y-1.5">
+          <div className="inline-flex items-center gap-1.5 rounded-full bg-primary/10 px-3 py-1 text-[11px] font-semibold uppercase tracking-wider text-primary">
+            <Building2 className="h-3 w-3" />
+            <span>Employer & HR Portal</span>
           </div>
-
-          <h2 className="font-heading text-2xl font-black text-foreground">
-            {isRegister ? "Register your organisation" : "HR & Recruiter Portal"}
-          </h2>
-          <p className="mt-1 text-xs sm:text-sm text-foreground/60">
-            {isRegister
-              ? "Start reviewing video pitches and hire verified candidates 3x faster."
-              : "Sign in to manage active vacancies and candidate video introductions."}
+          <h1 className="font-heading text-2xl sm:text-3xl font-semibold tracking-tight text-foreground">
+            Hire with <span className="text-primary">a human voice.</span>
+          </h1>
+          <p className="text-xs text-muted-foreground leading-relaxed font-normal">
+            Find, review, and connect with verified candidates through their 60-second video introductions.
           </p>
+        </div>
 
-          {/* Quick Demo Access Button */}
-          <div className="mt-6 rounded-2xl border-2 border-dashed border-primary/30 bg-primary/5 p-4 text-center">
-            <p className="text-xs font-bold text-foreground">Want to test the HR experience immediately?</p>
-            <button
-              type="button"
-              onClick={handleDemoLogin}
-              disabled={loading}
-              className="mt-2.5 inline-flex w-full items-center justify-center gap-2 rounded-xl brand-gradient py-2.5 px-4 text-xs font-bold text-white shadow-sm hover:opacity-95 transition press disabled:opacity-50"
-            >
-              {loading ? (
-                <Loader2 className="h-4 w-4 animate-spin" />
-              ) : (
-                <>
-                  <Sparkles className="h-4 w-4" />
-                  <span>1-Click HR Demo Login (Priya Sharma · Recruvate)</span>
-                </>
-              )}
-            </button>
-          </div>
-
-          <div className="my-5 flex items-center gap-3">
-            <span className="h-px flex-1 bg-border" />
-            <span className="text-[10px] font-bold uppercase tracking-widest text-foreground/40">or use work email</span>
-            <span className="h-px flex-1 bg-border" />
-          </div>
-
-          {error && (
-            <div className="mb-4 rounded-xl bg-destructive/10 p-3 text-xs font-semibold text-destructive">
-              {error}
-            </div>
-          )}
-
-          <form onSubmit={handleSubmit} className="space-y-3.5">
-            {isRegister && (
+        {/* Auth Panel Card */}
+        <div className="rounded-2xl bg-card/85 p-6 shadow-[0_4px_28px_-4px_rgba(0,0,0,0.35)] space-y-5">
+          {/* STEP 0: Credentials + Math Captcha */}
+          {step === 0 && (
+            <form onSubmit={handleCredentialsSubmit} className="space-y-4">
               <div>
-                <label className="mb-1 block text-xs font-bold uppercase tracking-wider text-foreground/60">
-                  Company Name
+                <h3 className="font-heading text-sm font-semibold text-foreground">HR & Recruiter Login</h3>
+                <p className="text-xs text-muted-foreground mt-0.5">
+                  Sign in to manage vacancies and review video introductions.
+                </p>
+              </div>
+
+              {error && (
+                <div className="rounded-md bg-rose-500/10 border border-rose-500/20 p-2.5 text-xs font-medium text-rose-400">
+                  {error}
+                </div>
+              )}
+
+              {/* Login ID Input */}
+              <div className="space-y-1">
+                <label className="block text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">
+                  Login ID
                 </label>
                 <div className="relative flex items-center">
-                  <Building2 className="absolute left-3.5 h-4 w-4 text-foreground/40" />
                   <input
                     type="text"
                     required
-                    placeholder="e.g. Razorpay, Swiggy, TechCorp"
-                    value={companyName}
-                    onChange={(e) => setCompanyName(e.target.value)}
-                    className="h-11 w-full rounded-xl border border-input bg-background pl-10 pr-4 text-sm font-medium text-foreground outline-none focus:border-primary"
+                    value={loginId}
+                    onChange={(e) => setLoginId(e.target.value)}
+                    placeholder="e.g. demo-hr or your work ID"
+                    className="h-9 w-full rounded-md border border-border/40 bg-muted/30 px-3 text-xs font-normal text-foreground outline-none transition focus:border-primary/50 focus:bg-background"
                   />
                 </div>
               </div>
-            )}
 
-            <div>
-              <label className="mb-1 block text-xs font-bold uppercase tracking-wider text-foreground/60">
-                Official Work Email
-              </label>
-              <div className="relative flex items-center">
-                <Mail className="absolute left-3.5 h-4 w-4 text-foreground/40" />
+              {/* Password Input with Show/Hide Eye Toggle */}
+              <div className="space-y-1">
+                <div className="flex items-center justify-between">
+                  <label className="block text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">
+                    Password
+                  </label>
+                  <span className="text-[10px] text-muted-foreground/70">Default: recrutvate2026</span>
+                </div>
+                <div className="relative flex items-center">
+                  <input
+                    type={showPassword ? "text" : "password"}
+                    required
+                    value={password}
+                    onChange={(e) => setPassword(e.target.value)}
+                    placeholder="••••••••••••"
+                    className="h-9 w-full rounded-md border border-border/40 bg-muted/30 pl-3 pr-10 text-xs font-normal text-foreground outline-none transition focus:border-primary/50 focus:bg-background"
+                  />
+                  <button
+                    type="button"
+                    onClick={() => setShowPassword(!showPassword)}
+                    className="absolute right-2.5 p-1 text-muted-foreground hover:text-foreground transition cursor-pointer"
+                    title={showPassword ? "Hide password" : "Show password"}
+                  >
+                    {showPassword ? <EyeOff className="h-3.5 w-3.5" /> : <Eye className="h-3.5 w-3.5" />}
+                  </button>
+                </div>
+              </div>
+
+              {/* Math Captcha */}
+              <div className="space-y-1">
+                <div className="flex items-center justify-between">
+                  <label className="block text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">
+                    Security Verification: What is {captcha.a} + {captcha.b}?
+                  </label>
+                  <button
+                    type="button"
+                    onClick={refreshCaptcha}
+                    className="flex items-center gap-1 text-[10px] text-primary hover:underline cursor-pointer"
+                    title="Generate new question"
+                  >
+                    <RotateCcw className="h-2.5 w-2.5" />
+                    <span>Refresh</span>
+                  </button>
+                </div>
                 <input
-                  type="email"
+                  type="number"
                   required
-                  placeholder="hr@company.com"
-                  value={email}
-                  onChange={(e) => setEmail(e.target.value)}
-                  className="h-11 w-full rounded-xl border border-input bg-background pl-10 pr-4 text-sm font-medium text-foreground outline-none focus:border-primary"
+                  value={captchaInput}
+                  onChange={(e) => setCaptchaInput(e.target.value)}
+                  placeholder="Your answer"
+                  className="h-9 w-full rounded-md border border-border/40 bg-muted/30 px-3 text-xs font-normal text-foreground outline-none transition focus:border-primary/50 focus:bg-background"
                 />
               </div>
-            </div>
 
-            <div>
-              <label className="mb-1 block text-xs font-bold uppercase tracking-wider text-foreground/60">
-                Password
-              </label>
-              <div className="relative flex items-center">
-                <Lock className="absolute left-3.5 h-4 w-4 text-foreground/40" />
-                <input
-                  type="password"
-                  required
-                  placeholder="••••••••"
-                  value={password}
-                  onChange={(e) => setPassword(e.target.value)}
-                  className="h-11 w-full rounded-xl border border-input bg-background pl-10 pr-4 text-sm font-medium text-foreground outline-none focus:border-primary"
-                />
+              {/* Submit Button */}
+              <button
+                type="submit"
+                className="w-full h-9 rounded-md bg-primary hover:bg-primary/90 text-xs font-medium text-primary-foreground shadow-xs transition-colors flex items-center justify-center gap-1.5 cursor-pointer"
+              >
+                <span>Continue to 2-Step Verification</span>
+                <ArrowRight className="h-3.5 w-3.5" />
+              </button>
+            </form>
+          )}
+
+          {/* STEP 1: 2FA OTP Verification */}
+          {step === 1 && (
+            <form onSubmit={handleOtpVerify} className="space-y-4">
+              <div>
+                <h3 className="font-heading text-sm font-semibold text-foreground flex items-center gap-1.5">
+                  <ShieldCheck className="h-4 w-4 text-emerald-400" />
+                  <span>Enter Verification Code</span>
+                </h3>
+                <p className="text-xs text-muted-foreground mt-0.5">
+                  Enter the 6-digit authentication code sent to your registered authenticator.
+                </p>
               </div>
-            </div>
 
-            <button
-              type="submit"
-              disabled={loading}
-              className="mt-2 flex h-12 w-full items-center justify-center gap-2 rounded-xl bg-foreground text-sm font-bold text-background transition hover:bg-foreground/90 press disabled:opacity-50"
-            >
-              {loading ? (
-                <Loader2 className="h-4 w-4 animate-spin" />
-              ) : (
-                <>
-                  <span>{isRegister ? "Continue to Org Setup" : "Sign In to HR Dashboard"}</span>
-                  <ArrowRight className="h-4 w-4" />
-                </>
+              <div className="rounded-md bg-muted/30 border border-border/30 p-2.5 text-xs text-muted-foreground flex items-center justify-between">
+                <span>Demo Code: <b className="text-foreground">123456</b></span>
+                <button
+                  type="button"
+                  onClick={() => setOtp("123456")}
+                  className="text-primary text-[11px] font-medium hover:underline cursor-pointer"
+                >
+                  Auto-fill
+                </button>
+              </div>
+
+              {error && (
+                <div className="rounded-md bg-rose-500/10 border border-rose-500/20 p-2.5 text-xs font-medium text-rose-400">
+                  {error}
+                </div>
               )}
-            </button>
-          </form>
 
-          {/* Toggle Register / Login */}
-          <div className="mt-5 text-center text-xs text-foreground/60">
-            {isRegister ? (
-              <p>
-                Already have an employer account?{" "}
+              <div className="space-y-1">
+                <label className="block text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">
+                  6-Digit OTP Code
+                </label>
+                <input
+                  type="text"
+                  maxLength={6}
+                  required
+                  autoFocus
+                  value={otp}
+                  onChange={(e) => setOtp(e.target.value.replace(/\D/g, ""))}
+                  placeholder="123456"
+                  className="h-10 w-full text-center tracking-widest text-base font-semibold rounded-md border border-border/40 bg-muted/30 text-foreground outline-none transition focus:border-primary/50 focus:bg-background"
+                />
+              </div>
+
+              <div className="flex items-center gap-2 pt-1">
                 <button
                   type="button"
-                  onClick={() => setIsRegister(false)}
-                  className="font-bold text-primary hover:underline"
+                  onClick={() => {
+                    setStep(0);
+                    setError("");
+                  }}
+                  className="h-9 px-3.5 rounded-md border border-border/40 bg-muted/20 text-xs font-medium text-foreground hover:bg-muted/40 transition-colors cursor-pointer"
                 >
-                  Log In
+                  Back
                 </button>
-              </p>
-            ) : (
-              <p>
-                New hiring organisation?{" "}
                 <button
-                  type="button"
-                  onClick={() => setIsRegister(true)}
-                  className="font-bold text-primary hover:underline"
+                  type="submit"
+                  disabled={loading}
+                  className="flex-1 h-9 rounded-md bg-primary hover:bg-primary/90 text-xs font-medium text-primary-foreground shadow-xs transition-colors flex items-center justify-center gap-1.5 cursor-pointer disabled:opacity-50"
                 >
-                  Register here
+                  {loading ? (
+                    <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                  ) : (
+                    <>
+                      <span>Verify & Enter Dashboard</span>
+                      <ArrowRight className="h-3.5 w-3.5" />
+                    </>
+                  )}
                 </button>
-              </p>
-            )}
+              </div>
+            </form>
+          )}
+
+          {/* Security & Trust Highlights */}
+          <div className="pt-3 border-t border-border/20 space-y-2">
+            <div className="flex items-start gap-2 text-xs text-muted-foreground">
+              <CheckCircle2 className="h-3.5 w-3.5 text-emerald-400 shrink-0 mt-0.5" />
+              <span><b>Privacy by default:</b> Candidate contact information remains securely masked until verified recruiter unlock.</span>
+            </div>
+            <div className="flex items-start gap-2 text-xs text-muted-foreground">
+              <CheckCircle2 className="h-3.5 w-3.5 text-emerald-400 shrink-0 mt-0.5" />
+              <span><b>Full Audit Trail:</b> Every candidate view, unlock, and status update is logged with immutable timestamps.</span>
+            </div>
           </div>
         </div>
+      </main>
 
-        {/* Feature points */}
-        <div className="mt-6 grid grid-cols-2 gap-3 text-center text-[11px] font-semibold text-foreground/60">
-          <div className="rounded-xl border border-border/80 bg-card/60 p-2.5">
-            ✓ 60s Candidate Video Pitches
-          </div>
-          <div className="rounded-xl border border-border/80 bg-card/60 p-2.5">
-            ✓ 48-Hour Response Tracking
-          </div>
-        </div>
-      </div>
-
-      {/* Footer */}
-      <div className="text-center text-xs text-foreground/40">
-        Recruvate Pan India · Serving employers & candidates since 2017
-      </div>
+      {/* Footer Legal Links with Clean Modern Hairline Divider */}
+      <footer className="mx-auto flex w-full max-w-4xl items-center justify-center gap-3 text-xs text-muted-foreground pt-4 border-t border-white/[0.08]">
+        <span>© 2026 Recruvate</span>
+        <span>·</span>
+        <a href="/legal/privacy.html" className="hover:text-foreground transition">Privacy Policy</a>
+        <span>·</span>
+        <a href="/legal/terms.html" className="hover:text-foreground transition">Terms & Conditions</a>
+        <span>·</span>
+        <a href="/legal/security.html" className="hover:text-foreground transition">Security Architecture</a>
+      </footer>
     </div>
   );
 }

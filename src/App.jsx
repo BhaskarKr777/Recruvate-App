@@ -46,9 +46,12 @@ const AuthenticatedApp = () => {
       {/* Public Pages */}
       <Route path="/landing" element={<Landing />} />
       <Route path="/employer/login" element={<EmployerLogin />} />
+      <Route path="/hr/login" element={<EmployerLogin />} />
       <Route path="/employer/onboarding" element={<EmployerOnboarding />} />
       <Route path="/employer/dashboard" element={<EmployerDashboard />} />
       <Route path="/employer" element={<Navigate to="/employer/dashboard" replace />} />
+      <Route path="/hr" element={<Navigate to="/employer/dashboard" replace />} />
+      <Route path="/hr/dashboard" element={<EmployerDashboard />} />
 
       {/* Recruiter / HR Web Dashboard */}
       <Route path="/recruiter/dashboard" element={<RecruiterWebDashboard />} />
@@ -87,7 +90,9 @@ const AppFrame = () => {
   const location = useLocation();
   const isWebDashboard =
     location.pathname.startsWith('/recruiter') ||
-    location.pathname.startsWith('/employer/web');
+    location.pathname.startsWith('/employer/dashboard') ||
+    location.pathname.startsWith('/employer/web') ||
+    location.pathname.startsWith('/hr/dashboard');
 
   if (isWebDashboard) {
     return (
@@ -99,8 +104,8 @@ const AppFrame = () => {
   }
 
   return (
-    <div className="min-h-screen w-full bg-[#0d0c14] flex justify-center">
-      <div className="w-full max-w-md min-h-screen bg-background relative flex flex-col shadow-[0_0_60px_rgba(0,0,0,0.5)] overflow-x-hidden">
+    <div className="min-h-screen w-full bg-[#0d0c14] flex justify-center selection:bg-primary/20">
+      <div className="w-full max-w-md min-h-screen bg-background relative flex flex-col shadow-[0_0_80px_rgba(0,0,0,0.7)] border-x border-white/[0.06] overflow-x-hidden">
         <ScrollToTop />
         <AuthenticatedApp />
       </div>
