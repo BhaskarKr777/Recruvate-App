@@ -1108,3 +1108,10 @@ Then open your browser to: **http://127.0.0.1:5173/**
   4. **Field Parity & Form Completeness:** Updated `JobCard.jsx` to render `employment_type || type` and `work_mode`, added `Location` field to the mobile `+ Post Vacancy` modal in `EmployerDashboard.jsx`, and normalized `is_active !== false` checks everywhere.
   5. **Realtime Publication & Delete Policy:** Added `for delete` RLS policy on `public.jobs` and added `public.jobs` + `public.applications` to `supabase_realtime` in `supabase/schema.sql`.
 * **Verification:** `npm run typecheck` and `npm run build` passed with 0 errors (`1,819 modules transformed`, `3.59s`).
+
+
+* **Candidate CV Attachment & Real-Time HR Preview Fixes (December 1, 2026):**
+  - Created `src/lib/enrichApplications.js` (`resolveAppResume`, `enrichApplicationsWithProfiles`) so applications automatically resolve `resume_url`, `cv_url`, `resume_name`, `candidate_email`, `candidate_phone`, and `location` from `candidate_profiles`.
+  - Updated `OpenJobs.jsx` (`apply` & `updateResume`) and `Profile.jsx` (`updateResume`) to store and sync `resume_url`, `cv_url`, `resume_name`, `candidate_email`, `candidate_phone`, `department`, and `preferred_location`.
+  - Updated `EmployerDashboard.jsx`, `EmployerWebDashboard.jsx`, and `RecruiterWebDashboard.jsx` to remove hardcoded demo CV whitelist/placeholder overrides and render the candidate's real uploaded CV link & inline PDF preview.
+  - Re-verified `npm run typecheck` and `npm run build` (0 errors, 1,820 modules transformed).

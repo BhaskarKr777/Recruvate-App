@@ -35,6 +35,7 @@ import {
 import BrandMark from "@/components/brand/BrandMark";
 import { base44 } from "@/api/base44Client";
 import { useRealtimeSync } from "@/lib/useRealtimeSync";
+import { enrichApplicationsWithProfiles, resolveAppResume } from "@/lib/enrichApplications";
 
 export default function EmployerWebDashboard() {
   const navigate = useNavigate();
@@ -176,8 +177,12 @@ export default function EmployerWebDashboard() {
       const rawJobs = jobsRes?.items || jobsRes || [];
       setVacancies(Array.from(new Map(rawJobs.map((j) => [j.id, j])).values()));
 
-      const apps = await base44.entities.Application.filter({}, { sort: "-created_date", limit: 100 });
-      setApplications(Array.from(new Map((apps || []).map((a) => [a.id, a])).values()));
+      const [appsRaw, profilesRaw] = await Promise.all([
+        base44.entities.Application.filter({}, { sort: "-created_date", limit: 100 }),
+        base44.entities.CandidateProfile.filter({}, { limit: 100 }).catch(() => []),
+      ]);
+      const uniqueApps = Array.from(new Map((appsRaw || []).map((a) => [a.id, a])).values());
+      setApplications(enrichApplicationsWithProfiles(uniqueApps, profilesRaw || []));
     } catch (err) {
       console.warn("Failed to load recruiter data:", err);
     } finally {
@@ -190,7 +195,7 @@ export default function EmployerWebDashboard() {
   }, [loadData]);
 
   const syncData = useCallback(() => loadData(true), [loadData]);
-  useRealtimeSync(["jobs", "applications"], syncData, true);
+  useRealtimeSync(["jobs", "applications", "candidate_profiles"], syncData, true);
 
   // Demo Mark Verified
   const handleMarkVerified = () => {
@@ -1606,12 +1611,12 @@ export default function EmployerWebDashboard() {
                 </div>
 
                 <a
-                  href={selectedCandidateDetail.resume_url || "/resumes/Pooja_Varma_CV_2026.pdf"}
+                  href={resolveAppResume(selectedCandidateDetail).url || "/resumes/Pooja_Varma_CV_2026.pdf"}
                   target="_blank"
                   rel="noopener noreferrer"
                   className="text-primary text-xs font-semibold hover:underline flex items-center gap-1"
                 >
-                  <span>Open CV document in new tab</span>
+                  <span>Open CV document ({resolveAppResume(selectedCandidateDetail).name})</span>
                   <ExternalLink className="h-3 w-3" />
                 </a>
               </div>
@@ -1665,7 +1670,7 @@ export default function EmployerWebDashboard() {
             </div>
             <iframe
               title="Candidate Resume"
-              src={previewCvApp.resume_url || "/resumes/Pooja_Varma_CV_2026.pdf"}
+              src={resolveAppResume(previewCvApp).url || "/resumes/Pooja_Varma_CV_2026.pdf"}
               className="w-full flex-1 rounded-xl border border-white/[0.08] bg-white"
             />
           </div>

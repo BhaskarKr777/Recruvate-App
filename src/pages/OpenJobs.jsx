@@ -319,13 +319,19 @@ export default function OpenJobs() {
         job_id: job.id,
         job_title: job.title,
         company: job.company,
+        department: profile.department || job.department || "",
         location: job.location,
-        candidate_name: profile.full_name || "Bhaskar Sharma",
+        preferred_location: profile.location || "",
+        candidate_name: profile.full_name || user?.full_name || "Candidate",
+        candidate_email: profile.email || user?.email || "",
+        candidate_phone: profile.phone || "",
         status: "applied",
         applied_at: new Date().toISOString(),
         video_pitch_url: candidatePitch,
         video_url: candidatePitch,
-        cv_url: profile.resume_file_uri || "#",
+        cv_url: profile.resume_file_uri || "",
+        resume_url: profile.resume_file_uri || "",
+        resume_name: profile.resume_file_name || "Candidate_CV.pdf",
       });
       setApplications((prev) => prev.map((a) => (a.id === tempId ? record : a)));
       showToast("Application submitted with 60s Video Pitch! 48h clock active.");
@@ -389,6 +395,17 @@ export default function OpenJobs() {
     });
     setProfile(updated);
     setShowUploader(false);
+    try {
+      const patches = applications.map((a) => ({
+        id: a.id,
+        resume_url: file.uri,
+        cv_url: file.uri,
+        resume_name: file.name,
+      }));
+      if (patches.length > 0) {
+        await base44.entities.Application.bulkUpdate(patches);
+      }
+    } catch {}
   };
 
   const firstName = (profile.full_name || "").split(" ")[0];

@@ -58,6 +58,7 @@ import {
 import BrandMark from "@/components/brand/BrandMark";
 import { base44 } from "@/api/base44Client";
 import { useRealtimeSync } from "@/lib/useRealtimeSync";
+import { enrichApplicationsWithProfiles, resolveAppResume } from "@/lib/enrichApplications";
 
 export default function RecruiterWebDashboard() {
   const navigate = useNavigate();
@@ -557,11 +558,15 @@ export default function RecruiterWebDashboard() {
       const rawJobs = jobsRes?.items || jobsRes || [];
       setVacancies(Array.from(new Map(rawJobs.map((j) => [j.id, j])).values()));
 
-      let apps = await base44.entities.Application.filter({}, { sort: "-created_date", limit: 100 });
+      const [appsRaw, profilesRaw] = await Promise.all([
+        base44.entities.Application.filter({}, { sort: "-created_date", limit: 100 }),
+        base44.entities.CandidateProfile.filter({}, { limit: 100 }).catch(() => []),
+      ]);
+      let apps = appsRaw || [];
       // Ensure seed candidates are assigned to the Joining Update stage if present
-      const has112 = (apps || []).some((a) => a.id === "app-112");
-      const has120 = (apps || []).some((a) => a.id === "app-120");
-      const hasJoining = (apps || []).some((a) => a.status === "joining" || a.status === "accepted");
+      const has112 = apps.some((a) => a.id === "app-112");
+      const has120 = apps.some((a) => a.id === "app-120");
+      const hasJoining = apps.some((a) => a.status === "joining" || a.status === "accepted");
       if (!hasJoining && (has112 || has120)) {
         apps = apps.map((a) => {
           if (a.id === "app-112") {
@@ -597,7 +602,8 @@ export default function RecruiterWebDashboard() {
           }).catch(() => {});
         }
       }
-      setApplications(Array.from(new Map((apps || []).map((a) => [a.id, a])).values()));
+      const uniqueApps = Array.from(new Map(apps.map((a) => [a.id, a])).values());
+      setApplications(enrichApplicationsWithProfiles(uniqueApps, profilesRaw || []));
     } catch (err) {
       console.warn("Failed to load recruiter data:", err);
     } finally {
@@ -610,7 +616,7 @@ export default function RecruiterWebDashboard() {
   }, [loadData]);
 
   const syncData = useCallback(() => loadData(true), [loadData]);
-  useRealtimeSync(["jobs", "applications"], syncData, true);
+  useRealtimeSync(["jobs", "applications", "candidate_profiles"], syncData, true);
 
   const handleStatusChange = async (appId, newStatus) => {
     try {
@@ -900,15 +906,8 @@ export default function RecruiterWebDashboard() {
   }, [pending48hApps, clockSearchQuery]);
 
   const currentTheaterApp = videoApps[theaterActiveIndex] || videoApps[0];
-  const availableResumeUrls = [
-    "/resumes/Pooja_Varma_CV_2026.pdf",
-    "/resumes/Arjun_Mehta_Lead_Frontend_CV.pdf",
-    "/resumes/Sneha_Kapoor_Design_Portfolio.pdf",
-    "/resumes/Vikram_M_Recruiter_Resume.pdf",
-  ];
-  const resumeUrl = availableResumeUrls.includes(previewApp?.resume_url)
-    ? previewApp.resume_url
-    : "/resumes/sample-cv.pdf";
+  const resolvedPreviewResume = resolveAppResume(previewApp);
+  const resumeUrl = resolvedPreviewResume.url || "/resumes/sample-cv.pdf";
 
   // Helper to render an aligned candidate row with pipeline actions & dropdown
   const renderCandidateRow = (app, index, totalInList, isRejectedGroup = false) => {
@@ -3684,19 +3683,19 @@ export default function RecruiterWebDashboard() {
                     <span>Curriculum Vitae</span>
                   </h4>
                   <a
-                    href={selectedCandidateDetail.resume_url || "/resumes/Pooja_Varma_CV_2026.pdf"}
+                    href={resolveAppResume(selectedCandidateDetail).url || "/resumes/Pooja_Varma_CV_2026.pdf"}
                     target="_blank"
                     rel="noopener noreferrer"
                     className="text-[11px] font-semibold text-primary hover:underline flex items-center gap-0.5"
                   >
-                    <span>Open in new tab</span>
+                    <span>Open {resolveAppResume(selectedCandidateDetail).name}</span>
                     <ExternalLink className="h-2.5 w-2.5" />
                   </a>
                 </div>
                 <div className="aspect-[9/12] w-full rounded-lg bg-muted/30 overflow-hidden border border-border/20">
                   <iframe
                     title="Candidate Resume"
-                    src={selectedCandidateDetail.resume_url || "/resumes/Pooja_Varma_CV_2026.pdf"}
+                    src={resolveAppResume(selectedCandidateDetail).url || "/resumes/Pooja_Varma_CV_2026.pdf"}
                     className="h-full w-full border-0"
                   />
                 </div>

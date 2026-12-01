@@ -29,6 +29,7 @@ import {
 import BrandMark from "@/components/brand/BrandMark";
 import { base44 } from "@/api/base44Client";
 import { useRealtimeSync } from "@/lib/useRealtimeSync";
+import { enrichApplicationsWithProfiles, resolveAppResume } from "@/lib/enrichApplications";
 
 export default function EmployerDashboard() {
   const navigate = useNavigate();
@@ -239,8 +240,12 @@ export default function EmployerDashboard() {
       const rawJobs = jobsRes?.items || jobsRes || [];
       setVacancies(Array.from(new Map(rawJobs.map((j) => [j.id, j])).values()));
 
-      const apps = await base44.entities.Application.filter({}, { sort: "-created_date", limit: 100 });
-      setApplications(Array.from(new Map((apps || []).map((a) => [a.id, a])).values()));
+      const [appsRaw, profilesRaw] = await Promise.all([
+        base44.entities.Application.filter({}, { sort: "-created_date", limit: 100 }),
+        base44.entities.CandidateProfile.filter({}, { limit: 100 }).catch(() => []),
+      ]);
+      const uniqueApps = Array.from(new Map((appsRaw || []).map((a) => [a.id, a])).values());
+      setApplications(enrichApplicationsWithProfiles(uniqueApps, profilesRaw || []));
     } catch (err) {
       console.warn("Failed to load HR data:", err);
     } finally {
@@ -253,7 +258,7 @@ export default function EmployerDashboard() {
   }, [loadData]);
 
   const syncData = useCallback(() => loadData(true), [loadData]);
-  useRealtimeSync(["jobs", "applications"], syncData, true);
+  useRealtimeSync(["jobs", "applications", "candidate_profiles"], syncData, true);
 
   const handleStatusChange = async (appId, newStatus) => {
     try {
@@ -969,36 +974,54 @@ export default function EmployerDashboard() {
                       </span>
                     </div>
                   </div>
-                ) : (
+                ) : (() => {
+                  const resumeInfo = resolveAppResume(previewApp);
+                  return (
                   <div className="space-y-3 text-xs">
                     <div className="rounded-xl border border-white/[0.06] bg-muted/40 p-3 space-y-1.5">
-                      <p className="font-bold text-foreground">Contact & Location</p>
+                      <p className="font-bold text-foreground">Contact &amp; Location</p>
                       <p className="text-muted-foreground flex items-center gap-1.5">
-                        <Mail className="h-3 w-3 text-primary" /> {previewApp.candidate_email || "candidate@recruvate.com"}
+                        <Mail className="h-3 w-3 text-primary" /> {previewApp.candidate_email || "Email not provided"}
                       </p>
                       <p className="text-muted-foreground flex items-center gap-1.5">
-                        <Phone className="h-3 w-3 text-primary" /> {previewApp.candidate_phone || "+91 98765 43210"}
+                        <Phone className="h-3 w-3 text-primary" /> {previewApp.candidate_phone || "Phone not provided"}
                       </p>
                     </div>
 
                     <div className="rounded-xl border border-white/[0.06] bg-muted/40 p-3 space-y-1.5">
-                      <p className="font-bold text-foreground">Experience & Highlights</p>
+                      <p className="font-bold text-foreground">Experience &amp; Highlights</p>
                       <p className="text-muted-foreground leading-relaxed">
-                        {previewApp.notes || `${previewApp.experience_years || 4}+ years specializing in high-performance engineering & technical talent acquisition.`}
+                        {previewApp.notes || `${previewApp.department ? `${previewApp.department} · ` : ""}${previewApp.experience_years ? `${previewApp.experience_years}+ years experience` : "Verified candidate profile"}`}
                       </p>
                     </div>
 
-                    <div className="rounded-xl border border-white/[0.06] bg-muted/40 p-3 space-y-1.5">
-                      <p className="font-bold text-foreground">Verified CV File</p>
-                      <a
-                        href={previewApp.resume_url || `/resumes/${previewApp.resume_name || "sample-cv.pdf"}`}
-                        target="_blank"
-                        rel="noreferrer"
-                        className="inline-flex items-center gap-1.5 text-primary font-bold hover:underline"
-                      >
-                        <FileText className="h-3.5 w-3.5" />
-                        <span>{previewApp.resume_name || "verified-resume.pdf"}</span>
-                      </a>
+                    <div className="rounded-xl border border-white/[0.06] bg-muted/40 p-3 space-y-2">
+                      <p className="font-bold text-foreground">Candidate CV File</p>
+                      {resumeInfo.hasFile ? (
+                        <>
+                          <a
+                            href={resumeInfo.url}
+                            target="_blank"
+                            rel="noreferrer"
+                            className="inline-flex items-center gap-1.5 text-primary font-bold hover:underline break-all"
+                          >
+                            <FileText className="h-3.5 w-3.5 shrink-0" />
+                            <span>{resumeInfo.name}</span>
+                          </a>
+                          {(/\.pdf(\?|$)/i.test(resumeInfo.url) ||
+                            resumeInfo.name?.toLowerCase().endsWith(".pdf")) && (
+                            <div className="overflow-hidden rounded-lg border border-white/[0.08] bg-white h-48">
+                              <iframe
+                                title={resumeInfo.name}
+                                src={resumeInfo.url}
+                                className="h-full w-full border-0"
+                              />
+                            </div>
+                          )}
+                        </>
+                      ) : (
+                        <p className="text-muted-foreground">No CV file uploaded by candidate yet.</p>
+                      )}
                     </div>
 
                     <div className="grid grid-cols-2 gap-2 pt-1">
@@ -1021,7 +1044,8 @@ export default function EmployerDashboard() {
                       </button>
                     </div>
                   </div>
-                )}
+                  );
+                })()}
               </div>
             </div>
           </div>

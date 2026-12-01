@@ -91,6 +91,18 @@ export default function Profile() {
       reminder_dismissed_at: null,
     });
     setProfile(updated);
+    try {
+      const userApps = await base44.entities.Application.filter({ created_by_id: profile.created_by_id });
+      const patches = (userApps || []).map((a) => ({
+        id: a.id,
+        resume_url: file.uri,
+        cv_url: file.uri,
+        resume_name: file.name,
+      }));
+      if (patches.length > 0) {
+        await base44.entities.Application.bulkUpdate(patches);
+      }
+    } catch {}
   };
 
   const updateIntroVideo = async (video) => {
