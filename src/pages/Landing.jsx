@@ -1,5 +1,5 @@
-import React from "react";
-import { Link } from "react-router-dom";
+import React, { useEffect } from "react";
+import { Link, useNavigate } from "react-router-dom";
 import { 
   Briefcase, 
   Building2, 
@@ -16,6 +16,34 @@ import { getCandidateBasePath } from "@/lib/candidateSlug";
 
 export default function Landing() {
   const { isAuthenticated, user } = useAuth();
+  const navigate = useNavigate();
+
+  useEffect(() => {
+    if (!isAuthenticated || !user) return;
+    let pendingTarget = null;
+    try {
+      pendingTarget = sessionStorage.getItem("recruvate_oauth_return");
+    } catch {}
+
+    const hasOAuthCallback =
+      Boolean(pendingTarget) ||
+      window.location.hash.includes("access_token") ||
+      window.location.search.includes("code=");
+
+    if (hasOAuthCallback) {
+      try {
+        sessionStorage.removeItem("recruvate_oauth_return");
+      } catch {}
+      const dest =
+        pendingTarget && pendingTarget !== "/"
+          ? pendingTarget
+          : user.role === "employer"
+          ? "/employer/dashboard"
+          : getCandidateBasePath(user);
+      navigate(dest, { replace: true });
+    }
+  }, [isAuthenticated, user, navigate]);
+
   const candidateTarget =
     isAuthenticated && user && user.role !== "employer"
       ? getCandidateBasePath(user)

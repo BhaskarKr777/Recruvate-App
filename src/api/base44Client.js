@@ -1002,6 +1002,15 @@ const mockAuth = {
     return { success: true };
   },
 
+  async sendPhoneOtp(phone) {
+    return { success: true, mode: "sms" };
+  },
+
+  async verifyPhoneOtp({ phone, otpCode }) {
+    const user = getStore("current_user", null);
+    return { access_token: user ? "demo-token-" + user.id : "", user };
+  },
+
   async verifyOtp({ email, otpCode }) {
     const user = getStore("current_user", null) || {
       id: "usr-" + Date.now(),
@@ -1219,7 +1228,14 @@ const supabaseAuth = {
     return mapSupabaseUser(data.user);
   },
 
-  async resendOtp(email) {
+  async resendOtp(email, isSignup = false) {
+    if (isSignup) {
+      const { error } = await supabase.auth.resend({
+        type: "signup",
+        email: email.trim(),
+      });
+      if (!error) return { success: true };
+    }
     const { error } = await supabase.auth.signInWithOtp({ email: email.trim() });
     if (error) throw new Error(error.message);
     return { success: true };
@@ -1243,8 +1259,43 @@ const supabaseAuth = {
     return { access_token: res.data?.session?.access_token || "", user: mapped };
   },
 
+  async sendPhoneOtp(phone) {
+    const cleanPhone = String(phone || "").trim();
+    const { data: sessionData } = await supabase.auth.getSession();
+    if (sessionData?.session) {
+      const { error } = await supabase.auth.updateUser({ phone: cleanPhone });
+      if (error) throw new Error(error.message);
+      return { success: true, mode: "phone_change" };
+    }
+    const { error } = await supabase.auth.signInWithOtp({ phone: cleanPhone });
+    if (error) throw new Error(error.message);
+    return { success: true, mode: "sms" };
+  },
+
+  async verifyPhoneOtp({ phone, otpCode, mode = "phone_change" }) {
+    const cleanPhone = String(phone || "").trim();
+    let res = await supabase.auth.verifyOtp({
+      phone: cleanPhone,
+      token: otpCode.trim(),
+      type: mode,
+    });
+    if (res.error && mode === "phone_change") {
+      res = await supabase.auth.verifyOtp({
+        phone: cleanPhone,
+        token: otpCode.trim(),
+        type: "sms",
+      });
+    }
+    if (res.error) throw new Error(res.error.message);
+    const mapped = mapSupabaseUser(res.data?.user);
+    return { access_token: res.data?.session?.access_token || "", user: mapped };
+  },
+
   async loginWithProvider(provider, returnTo) {
-    const target = returnTo && returnTo !== "/" ? returnTo : "/";
+    const target = returnTo && returnTo !== "/" ? returnTo : "/profile";
+    try {
+      sessionStorage.setItem("recruvate_oauth_return", target);
+    } catch {}
     const { error } = await supabase.auth.signInWithOAuth({
       provider,
       options: {

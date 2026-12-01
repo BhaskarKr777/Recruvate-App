@@ -159,52 +159,63 @@ as $$
 $$;
 
 -- Jobs: everyone can read active jobs; authenticated employers can create/update
+drop policy if exists "Anyone can read jobs" on public.jobs;
 create policy "Anyone can read jobs"
   on public.jobs for select using (true);
 
+drop policy if exists "Authenticated employers can insert jobs" on public.jobs;
 create policy "Authenticated employers can insert jobs"
   on public.jobs for insert to authenticated
   with check (public.is_employer() or auth.uid()::text = created_by_id);
 
+drop policy if exists "Authenticated employers can update jobs" on public.jobs;
 create policy "Authenticated employers can update jobs"
   on public.jobs for update to authenticated
   using (public.is_employer() or auth.uid()::text = created_by_id);
 
 -- Candidate Profiles: candidates manage their own row; employers can view profiles
+drop policy if exists "Candidate manages own profile" on public.candidate_profiles;
 create policy "Candidate manages own profile"
   on public.candidate_profiles for all to authenticated
   using (auth.uid()::text = created_by_id or public.is_employer())
   with check (auth.uid()::text = created_by_id);
 
 -- Employer Profiles: employers manage their own profile
+drop policy if exists "Authenticated read employer profiles" on public.employer_profiles;
 create policy "Authenticated read employer profiles"
   on public.employer_profiles for select to authenticated using (true);
 
+drop policy if exists "Employer manages own profile" on public.employer_profiles;
 create policy "Employer manages own profile"
   on public.employer_profiles for all to authenticated
   using (auth.uid()::text = created_by_id or public.is_employer())
   with check (auth.uid()::text = created_by_id or public.is_employer());
 
 -- Applications: candidate creates & reads own; employers read & update pipeline stage
+drop policy if exists "Candidate reads own or employer reads all applications" on public.applications;
 create policy "Candidate reads own or employer reads all applications"
   on public.applications for select to authenticated
   using (auth.uid()::text = created_by_id or public.is_employer());
 
+drop policy if exists "Candidate inserts own application" on public.applications;
 create policy "Candidate inserts own application"
   on public.applications for insert to authenticated
   with check (auth.uid()::text = created_by_id);
 
+drop policy if exists "Employers update application status" on public.applications;
 create policy "Employers update application status"
   on public.applications for update to authenticated
   using (public.is_employer() or auth.uid()::text = created_by_id);
 
 -- Saved Jobs: owner only
+drop policy if exists "Candidate manages saved jobs" on public.saved_jobs;
 create policy "Candidate manages saved jobs"
   on public.saved_jobs for all to authenticated
   using (auth.uid()::text = created_by_id)
   with check (auth.uid()::text = created_by_id);
 
 -- Notifications: owner only
+drop policy if exists "User manages own notifications" on public.notifications;
 create policy "User manages own notifications"
   on public.notifications for all to authenticated
   using (auth.uid()::text = created_by_id)
@@ -221,18 +232,22 @@ values ('videos', 'videos', true)
 on conflict (id) do nothing;
 
 -- Authenticated users can upload into their own <uid>/ folder in resumes & videos
+drop policy if exists "Users upload own resumes" on storage.objects;
 create policy "Users upload own resumes"
   on storage.objects for insert to authenticated
   with check (bucket_id = 'resumes' and (storage.foldername(name))[1] = auth.uid()::text);
 
+drop policy if exists "Owners and employers read resumes" on storage.objects;
 create policy "Owners and employers read resumes"
   on storage.objects for select to authenticated
   using (bucket_id = 'resumes' and ((storage.foldername(name))[1] = auth.uid()::text or public.is_employer()));
 
+drop policy if exists "Users upload own videos" on storage.objects;
 create policy "Users upload own videos"
   on storage.objects for insert to authenticated
   with check (bucket_id = 'videos' and (storage.foldername(name))[1] = auth.uid()::text);
 
+drop policy if exists "Public read videos" on storage.objects;
 create policy "Public read videos"
   on storage.objects for select
   using (bucket_id = 'videos');

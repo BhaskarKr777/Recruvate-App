@@ -69,20 +69,22 @@ export default function AuthScreen({ initialMode = "signup" }) {
     setLoading(true);
     try {
       if (isSignup) {
-        await base44.auth.register({ email: email.trim(), password });
+        const res = await base44.auth.register({ email: email.trim(), password });
         localStorage.setItem(PHONE_KEY, phone.trim());
-        setStep("otp");
-      } else {
-        const res = await base44.auth.loginViaEmailPassword(email.trim(), password);
-        try {
-          await base44.auth.resendOtp(email.trim());
-        } catch (sendError) {
-          // Password already authenticated the session — don't trap the user here.
+        if (res?.access_token) {
+          base44.auth.setToken(res.access_token);
           const returnTarget = safeReturnTo();
           window.location.href = returnTarget === "/" ? getCandidateBasePath(res?.user) : returnTarget;
           return;
         }
         setStep("otp");
+      } else {
+        const res = await base44.auth.loginViaEmailPassword(email.trim(), password);
+        if (res?.access_token) {
+          base44.auth.setToken(res.access_token);
+        }
+        const returnTarget = safeReturnTo();
+        window.location.href = returnTarget === "/" ? getCandidateBasePath(res?.user) : returnTarget;
       }
     } catch (err) {
       setError(err.message || "Something went wrong. Please try again.");
@@ -92,7 +94,7 @@ export default function AuthScreen({ initialMode = "signup" }) {
   };
 
   if (step === "otp") {
-    return <OtpStep email={email.trim()} onBack={() => setStep("form")} />;
+    return <OtpStep email={email.trim()} phone={phone.trim()} isSignup={isSignup} onBack={() => setStep("form")} />;
   }
 
   const eyeButton = (shown, toggle) => (
