@@ -22,8 +22,8 @@ export default function EmployerLogin() {
 
   // Multi-step authentication: 0 = credentials + captcha, 1 = 2FA OTP verification
   const [step, setStep] = useState(0);
-  const [loginId, setLoginId] = useState("demo-hr");
-  const [password, setPassword] = useState("recruvate2026");
+  const [loginId, setLoginId] = useState("");
+  const [password, setPassword] = useState("");
   const [showPassword, setShowPassword] = useState(false);
   
   // Math captcha state
@@ -53,6 +53,11 @@ export default function EmployerLogin() {
 
     if (!loginId.trim() || !password) {
       setError("Please enter your Login ID and Password.");
+      return;
+    }
+
+    if (loginId.trim().toLowerCase() !== "demo-hr" || password !== "recruvate2026") {
+      setError("Invalid Login ID or Password.");
       return;
     }
 
@@ -150,7 +155,7 @@ export default function EmployerLogin() {
                     required
                     value={loginId}
                     onChange={(e) => setLoginId(e.target.value)}
-                    placeholder="e.g. demo-hr or your work ID"
+                    placeholder="Enter your work ID"
                     className="h-9 w-full rounded-md border border-border/40 bg-muted/30 px-3 text-xs font-normal text-foreground outline-none transition focus:border-primary/50 focus:bg-background"
                   />
                 </div>
@@ -158,19 +163,16 @@ export default function EmployerLogin() {
 
               {/* Password Input with Show/Hide Eye Toggle */}
               <div className="space-y-1">
-                <div className="flex items-center justify-between">
-                  <label className="block text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">
-                    Password
-                  </label>
-                  <span className="text-[10px] text-muted-foreground/70">Default: recrutvate2026</span>
-                </div>
+                <label className="block text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">
+                  Password
+                </label>
                 <div className="relative flex items-center">
                   <input
                     type={showPassword ? "text" : "password"}
                     required
                     value={password}
                     onChange={(e) => setPassword(e.target.value)}
-                    placeholder="••••••••••••"
+                    placeholder="Enter your password"
                     className="h-9 w-full rounded-md border border-border/40 bg-muted/30 pl-3 pr-10 text-xs font-normal text-foreground outline-none transition focus:border-primary/50 focus:bg-background"
                   />
                   <button
