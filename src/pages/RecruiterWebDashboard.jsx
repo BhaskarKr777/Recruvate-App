@@ -96,6 +96,8 @@ export default function RecruiterWebDashboard() {
   const [clockSearchQuery, setClockSearchQuery] = useState("");
   const [workspaceMenuOpen, setWorkspaceMenuOpen] = useState(false);
   const workspaceMenuRef = useRef(null);
+  const createJobLockRef = useRef(false);
+  const [publishingJob, setPublishingJob] = useState(false);
   const [toastMessage, setToastMessage] = useState("");
   const [statusMenuId, setStatusMenuId] = useState(null);
 
@@ -635,7 +637,9 @@ export default function RecruiterWebDashboard() {
 
   const handleCreateJob = async (e) => {
     e.preventDefault();
-    if (!newTitle.trim()) return;
+    if (!newTitle.trim() || createJobLockRef.current) return;
+    createJobLockRef.current = true;
+    setPublishingJob(true);
 
     try {
       const skillsArray = newSkills.split(",").map((s) => s.trim()).filter(Boolean);
@@ -652,13 +656,16 @@ export default function RecruiterWebDashboard() {
         is_active: true
       });
 
-      setVacancies((prev) => [created, ...prev]);
+      setVacancies((prev) => [created, ...prev.filter((item) => item.id !== created.id)]);
       setPostJobModalOpen(false);
       setNewTitle("");
       logHrAction(`Vacancy published: ${created.title} (${created.department || 'General'} · ${created.location || 'India'})`);
       showToast("New vacancy published successfully to job board!");
     } catch (err) {
-      showToast("Failed to publish vacancy");
+      showToast(err?.message || "Failed to publish vacancy");
+    } finally {
+      createJobLockRef.current = false;
+      setPublishingJob(false);
     }
   };
 
@@ -3435,9 +3442,10 @@ export default function RecruiterWebDashboard() {
 
                 <button
                   type="submit"
-                  className="rounded-lg bg-primary hover:bg-primary/90 px-5 py-2 text-xs font-medium text-primary-foreground shadow-xs transition-colors"
+                  disabled={publishingJob}
+                  className="rounded-lg bg-primary hover:bg-primary/90 px-5 py-2 text-xs font-medium text-primary-foreground shadow-xs transition-colors disabled:opacity-60 disabled:cursor-not-allowed"
                 >
-                  Publish Vacancy
+                  {publishingJob ? "Publishing…" : "Publish Vacancy"}
                 </button>
               </div>
             </form>

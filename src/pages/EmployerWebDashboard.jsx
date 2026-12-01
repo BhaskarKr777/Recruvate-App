@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useMemo } from "react";
+import React, { useState, useEffect, useMemo, useRef } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import {
   Building2,
@@ -29,7 +29,8 @@ import {
   RotateCcw,
   UserPlus,
   PauseCircle,
-  PlayCircle
+  PlayCircle,
+  Loader2
 } from "lucide-react";
 import BrandMark from "@/components/brand/BrandMark";
 import { base44 } from "@/api/base44Client";
@@ -59,6 +60,8 @@ export default function EmployerWebDashboard() {
   const [jobTitle, setJobTitle] = useState("");
   const [jobLocation, setJobLocation] = useState("");
   const [jobVideoFile, setJobVideoFile] = useState(null);
+  const [postingJob, setPostingJob] = useState(false);
+  const postLockRef = useRef(false);
 
   // Candidate Search & 11 Filter Engine
   const [candFilters, setCandFilters] = useState({
@@ -202,18 +205,19 @@ export default function EmployerWebDashboard() {
   // Post Job Handler
   const handlePostJob = async (e) => {
     e.preventDefault();
+    if (postLockRef.current) return;
     if (!jobTitle.trim()) {
       showToast("Please enter a job title");
       return;
     }
 
+    postLockRef.current = true;
+    setPostingJob(true);
     try {
       let uploadedVideoUrl = "https://commondatastorage.googleapis.com/gtv-videos-bucket/sample/ForBiggerBlazes.mp4";
       if (jobVideoFile) {
-        try {
-          const { file_uri } = await base44.integrations.Core.UploadPrivateFile({ file: jobVideoFile });
-          uploadedVideoUrl = file_uri;
-        } catch {}
+        const { file_uri } = await base44.integrations.Core.UploadPrivateFile({ file: jobVideoFile });
+        uploadedVideoUrl = file_uri;
       }
 
       const created = await base44.entities.Job.create({
@@ -232,14 +236,28 @@ export default function EmployerWebDashboard() {
         video_duration: "90s",
       });
 
-      setVacancies((prev) => [created, ...prev]);
+      setVacancies((prev) => [created, ...prev.filter((item) => item.id !== created.id)]);
       logHrAction(`Job posted: ${created.title} in ${created.location}`);
       setJobTitle("");
       setJobLocation("");
       setJobVideoFile(null);
       showToast("Job successfully posted and published!");
     } catch (err) {
-      showToast("Error publishing vacancy");
+      showToast(err?.message || "Error publishing vacancy");
+    } finally {
+      postLockRef.current = false;
+      setPostingJob(false);
+    }
+  };
+
+  const handleDeleteJob = async (job) => {
+    try {
+      await base44.entities.Job.delete(job.id);
+      setVacancies((prev) => prev.filter((item) => item.id !== job.id));
+      logHrAction(`Deleted opening: ${job.title}`);
+      showToast(`Deleted opening "${job.title}"`);
+    } catch (err) {
+      showToast(err?.message || "Failed to delete opening");
     }
   };
 
@@ -749,9 +767,17 @@ export default function EmployerWebDashboard() {
 
                 <button
                   type="submit"
-                  className="rounded-xl bg-primary hover:bg-primary/90 px-6 py-2.5 text-xs font-semibold text-primary-foreground shadow-xs transition cursor-pointer"
+                  disabled={postingJob}
+                  className="inline-flex items-center gap-2 rounded-xl bg-primary hover:bg-primary/90 px-6 py-2.5 text-xs font-semibold text-primary-foreground shadow-xs transition cursor-pointer disabled:opacity-60 disabled:cursor-not-allowed"
                 >
-                  Post job
+                  {postingJob ? (
+                    <>
+                      <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                      <span>Posting job…</span>
+                    </>
+                  ) : (
+                    <span>Post job</span>
+                  )}
                 </button>
               </form>
             </div>
@@ -798,8 +824,8 @@ export default function EmployerWebDashboard() {
                           </p>
                         </div>
 
-                        {/* PAUSE/RESUME + MANAGE BUTTONS */}
-                        <div className="flex items-center gap-2">
+                        {/* PAUSE/RESUME + MANAGE + DELETE BUTTONS */}
+                        <div className="flex flex-wrap items-center gap-2">
                           <button
                             type="button"
                             onClick={() => handleToggleJobStatus(job)}
@@ -829,6 +855,15 @@ export default function EmployerWebDashboard() {
                           >
                             <span>Manage Talent Pipeline</span>
                             <ArrowRight className="h-3 w-3" />
+                          </button>
+
+                          <button
+                            type="button"
+                            onClick={() => handleDeleteJob(job)}
+                            className="flex items-center gap-1 rounded-lg border border-rose-500/20 bg-rose-500/10 hover:bg-rose-500/20 px-2.5 py-1.5 text-xs font-semibold text-rose-400 transition-all cursor-pointer"
+                            title="Delete opening"
+                          >
+                            <Trash2 className="h-3.5 w-3.5" />
                           </button>
                         </div>
                       </div>

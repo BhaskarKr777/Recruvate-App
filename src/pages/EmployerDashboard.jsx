@@ -22,7 +22,9 @@ import {
   Check,
   ArrowRight,
   ArrowLeft,
-  LogOut
+  LogOut,
+  Trash2,
+  Loader2
 } from "lucide-react";
 import BrandMark from "@/components/brand/BrandMark";
 import { base44 } from "@/api/base44Client";
@@ -49,7 +51,9 @@ export default function EmployerDashboard() {
   const [messageModalApp, setMessageModalApp] = useState(null);
   const [messageText, setMessageText] = useState("");
   const [toast, setToast] = useState("");
+  const [publishingJob, setPublishingJob] = useState(false);
 
+  const publishingLockRef = useRef(false);
   const closeTimerRef = useRef(null);
   const switchTimerRef = useRef(null);
 
@@ -270,17 +274,27 @@ export default function EmployerDashboard() {
     }
   };
 
+  const handleDeleteJob = async (job) => {
+    try {
+      await base44.entities.Job.delete(job.id);
+      setVacancies((prev) => prev.filter((item) => item.id !== job.id));
+      showToast(`Deleted "${job.title}"`);
+    } catch (err) {
+      showToast(err?.message || "Failed to delete vacancy");
+    }
+  };
+
   const handleCreateJob = async (e) => {
     e.preventDefault();
-    if (!newTitle.trim()) return;
+    if (!newTitle.trim() || publishingLockRef.current) return;
+    publishingLockRef.current = true;
+    setPublishingJob(true);
 
     try {
       let uploadedVideoUrl = "https://commondatastorage.googleapis.com/gtv-videos-bucket/sample/ForBiggerBlazes.mp4";
       if (jobVideoFile) {
-        try {
-          const { file_uri } = await base44.integrations.Core.UploadPrivateFile({ file: jobVideoFile });
-          uploadedVideoUrl = file_uri;
-        } catch {}
+        const { file_uri } = await base44.integrations.Core.UploadPrivateFile({ file: jobVideoFile });
+        uploadedVideoUrl = file_uri;
       }
 
       const skillsArray = newSkills.split(",").map((s) => s.trim()).filter(Boolean);
@@ -302,13 +316,16 @@ export default function EmployerDashboard() {
         recruiter_video_title: `${newTitle.trim()} - Recruiter Intro`,
       });
 
-      setVacancies((prev) => [created, ...prev]);
+      setVacancies((prev) => [created, ...prev.filter((item) => item.id !== created.id)]);
       setPostModalOpen(false);
       setNewTitle("");
       setJobVideoFile(null);
       showToast("New vacancy published with 90s video!");
     } catch (err) {
-      showToast("Failed to publish vacancy");
+      showToast(err?.message || "Failed to publish vacancy");
+    } finally {
+      publishingLockRef.current = false;
+      setPublishingJob(false);
     }
   };
 
@@ -693,16 +710,27 @@ export default function EmployerDashboard() {
                           )}
                         </button>
 
-                        <button
-                          type="button"
-                          onClick={() => {
-                            setActiveTab("applicants");
-                            setSearchQuery(job.title);
-                          }}
-                          className="text-[11px] font-bold text-primary hover:underline cursor-pointer"
-                        >
-                          View Applicants →
-                        </button>
+                        <div className="flex items-center gap-3">
+                          <button
+                            type="button"
+                            onClick={() => handleDeleteJob(job)}
+                            className="flex items-center gap-1 text-[11px] font-semibold text-rose-400/80 hover:text-rose-400 transition cursor-pointer"
+                            title="Delete vacancy"
+                          >
+                            <Trash2 className="h-3.5 w-3.5" />
+                            <span>Delete</span>
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => {
+                              setActiveTab("applicants");
+                              setSearchQuery(job.title);
+                            }}
+                            className="text-[11px] font-bold text-primary hover:underline cursor-pointer"
+                          >
+                            View Applicants →
+                          </button>
+                        </div>
                       </div>
                     </div>
                   );
@@ -1106,9 +1134,17 @@ export default function EmployerDashboard() {
                 <div className="pt-2">
                   <button
                     type="submit"
-                    className="w-full rounded-xl brand-gradient py-2.5 text-xs font-bold text-white shadow-xs hover:opacity-95 transition cursor-pointer"
+                    disabled={publishingJob}
+                    className="flex w-full items-center justify-center gap-2 rounded-xl brand-gradient py-2.5 text-xs font-bold text-white shadow-xs hover:opacity-95 transition cursor-pointer disabled:opacity-60 disabled:cursor-not-allowed"
                   >
-                    Publish Vacancy
+                    {publishingJob ? (
+                      <>
+                        <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                        <span>Publishing Vacancy…</span>
+                      </>
+                    ) : (
+                      <span>Publish Vacancy</span>
+                    )}
                   </button>
                 </div>
               </form>

@@ -186,6 +186,11 @@ create policy "Authenticated employers can update jobs"
   on public.jobs for update to authenticated
   using (public.is_employer() or auth.uid()::text = created_by_id);
 
+drop policy if exists "Authenticated employers can delete jobs" on public.jobs;
+create policy "Authenticated employers can delete jobs"
+  on public.jobs for delete to authenticated
+  using (public.is_employer() or auth.uid()::text = created_by_id);
+
 -- Candidate Profiles: candidates manage their own row; employers can view profiles
 drop policy if exists "Candidate manages own profile" on public.candidate_profiles;
 create policy "Candidate manages own profile"
