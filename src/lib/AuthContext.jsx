@@ -18,15 +18,18 @@ export const AuthProvider = ({ children }) => {
     checkAppState();
     if (!isSupabaseConfigured || !supabase) return undefined;
 
-    const { data: { subscription } } = supabase.auth.onAuthStateChange(async (_event, session) => {
+    const { data: { subscription } } = supabase.auth.onAuthStateChange(async (event, session) => {
+      if (event === 'INITIAL_SESSION') return;
       if (session?.user) {
         try {
           const currentUser = await base44.auth.me();
-          setUser(currentUser);
+          setUser((prev) =>
+            prev?.id === currentUser?.id && prev?.role === currentUser?.role ? prev : currentUser
+          );
           setIsAuthenticated(true);
           setAuthError(null);
         } catch {}
-      } else {
+      } else if (event === 'SIGNED_OUT') {
         setUser(null);
         setIsAuthenticated(false);
       }

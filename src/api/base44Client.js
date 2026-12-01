@@ -1124,8 +1124,15 @@ function createSupabaseEntityStore(entityName) {
     },
 
     async create(data) {
-      const { data: userData } = await supabase.auth.getUser().catch(() => ({ data: { user: null } }));
-      const uid = userData?.user?.id || null;
+      let uid = data?.created_by_id || null;
+      if (!uid) {
+        const { data: sessionData } = await supabase.auth.getSession().catch(() => ({ data: { session: null } }));
+        uid = sessionData?.session?.user?.id || null;
+      }
+      if (!uid) {
+        const { data: userData } = await supabase.auth.getUser().catch(() => ({ data: { user: null } }));
+        uid = userData?.user?.id || null;
+      }
       const payload = {
         id: data?.id || `${entityName.toLowerCase()}-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`,
         created_date: new Date().toISOString(),

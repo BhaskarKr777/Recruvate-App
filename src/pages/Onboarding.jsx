@@ -1,49 +1,49 @@
-import React, { useEffect, useState } from "react";
-import { Outlet, useNavigate } from "react-router-dom";
+import React, { useCallback, useEffect, useState } from "react";
+import { Link, Outlet, useNavigate } from "react-router-dom";
 import { base44 } from "@/api/base44Client";
 import { useAuth } from "@/lib/AuthContext";
 import { getCandidateBasePath } from "@/lib/candidateSlug";
 
 export default function Onboarding() {
-  const { user } = useAuth();
+  const { user, logout } = useAuth();
   const navigate = useNavigate();
   const [profile, setProfile] = useState(null);
   const [loading, setLoading] = useState(true);
+  const [error, setError] = useState("");
+
+  const userId = user?.id;
+
+  const load = useCallback(async () => {
+    if (!userId) return;
+    setLoading(true);
+    setError("");
+    try {
+      const records = await base44.entities.CandidateProfile.filter({ created_by_id: userId });
+      const existing = records?.[0];
+      if (existing?.onboarding_complete) {
+        navigate(getCandidateBasePath(user, existing), { replace: true });
+        return;
+      }
+      const record =
+        existing ||
+        (await base44.entities.CandidateProfile.create({
+          created_by_id: userId,
+          email: user.email,
+          phone: localStorage.getItem("hru_signup_phone") || "",
+          full_name: user.full_name || "",
+        }));
+      setProfile(record);
+    } catch (err) {
+      console.warn("Error loading onboarding profile:", err);
+      setError(err?.message || "Unable to load your profile. Please try again.");
+    } finally {
+      setLoading(false);
+    }
+  }, [userId]);
 
   useEffect(() => {
-    let alive = true;
-    const load = async () => {
-      if (!user) return;
-      try {
-        const records = await base44.entities.CandidateProfile.filter({ created_by_id: user.id });
-        const existing = records?.[0];
-        if (existing?.onboarding_complete) {
-          navigate(getCandidateBasePath(user, existing), { replace: true });
-          return;
-        }
-        const record =
-          existing ||
-          (await base44.entities.CandidateProfile.create({
-            email: user.email,
-            phone: localStorage.getItem("hru_signup_phone") || "",
-            full_name: user.full_name || "",
-          }));
-        if (alive) {
-          setProfile(record);
-        }
-      } catch (err) {
-        console.warn("Error loading onboarding profile:", err);
-      } finally {
-        if (alive) {
-          setLoading(false);
-        }
-      }
-    };
     load();
-    return () => {
-      alive = false;
-    };
-  }, [user]);
+  }, [load]);
 
   const save = async (patch) => {
     const updated = await base44.entities.CandidateProfile.update(profile.id, patch);
@@ -51,10 +51,42 @@ export default function Onboarding() {
     return updated;
   };
 
-  if (loading || !profile) {
+  if (loading) {
     return (
       <div className="flex min-h-screen items-center justify-center bg-background">
         <div className="h-9 w-9 animate-spin rounded-full border-4 border-muted border-t-primary" />
+      </div>
+    );
+  }
+
+  if (error || !profile) {
+    return (
+      <div className="flex min-h-screen flex-col items-center justify-center bg-background p-6 text-center">
+        <div className="w-full max-w-sm rounded-2xl border border-border bg-card p-6 space-y-4">
+          <p className="font-heading text-lg font-bold text-foreground">Couldn't load onboarding</p>
+          <p className="text-xs text-muted-foreground leading-relaxed">
+            {error || "Your profile record could not be initialized."}
+          </p>
+          <div className="flex flex-col gap-2">
+            <button
+              type="button"
+              onClick={load}
+              className="h-10 w-full rounded-xl brand-gradient text-xs font-bold text-white cursor-pointer"
+            >
+              Try again
+            </button>
+            <button
+              type="button"
+              onClick={() => logout(false)}
+              className="h-10 w-full rounded-xl border border-border bg-muted/40 text-xs font-semibold text-foreground/80 cursor-pointer"
+            >
+              Sign out &amp; switch account
+            </button>
+            <Link to="/landing" className="text-xs text-muted-foreground hover:text-foreground pt-1">
+              Back to home
+            </Link>
+          </div>
+        </div>
       </div>
     );
   }

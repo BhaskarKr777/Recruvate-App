@@ -44,7 +44,7 @@ export default function AppShell() {
 
   useEffect(() => {
     loadProfile();
-  }, [user]);
+  }, [user?.id]);
 
   if (typeof candidateSlug !== "string" || !candidateSlug.startsWith("profile-")) {
     return <PageNotFound />;
