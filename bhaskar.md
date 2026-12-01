@@ -1095,3 +1095,16 @@ Then open your browser to: **http://127.0.0.1:5173/**
   - Integrated `compressVideoIfNeeded` into `supabaseIntegrations.Core.UploadPrivateFile` in `src/api/base44Client.js`, covering all video upload flows (`VideoRecorder.jsx`, `OpenJobs.jsx`, `EmployerDashboard.jsx`, `EmployerWebDashboard.jsx`, `EmployerOnboarding.jsx`).
   - Added live compression progress bar (`Compressing video (XX MB → <35 MB)… XX%`) in `src/components/onboarding/VideoRecorder.jsx`, and capped live `MediaRecorder` recordings (`1.2 Mbps` video + `96 kbps` audio) in both `VideoRecorder.jsx` and `OpenJobs.jsx` so 60–90s recordings stay ~9–15 MB.
 * **Verification:** `npm run typecheck` and `npm run build` passed with 0 errors (`1,818 modules transformed`).
+
+
+---
+
+### 58. Full End-to-End Job & Application Sync, HR Auth Upgrade & Deduplication Audit (December 1, 2026)
+
+* **Root Causes Fixed:**
+  1. **Silent RLS / Missing HR Session:** `supabaseAuth.loginAsDemoEmployer()` only wrote to `localStorage` without updating Supabase session metadata (`role: 'employer'`) or signing in anonymously. Now it upgrades the active session (`updateUser` + `refreshSession`) or initiates an anonymous employer session so `public.is_employer()` succeeds for job edits, pauses, deletes, and applicant pipeline reviews.
+  2. **Silent Supabase `.update()` / `.delete()` Failures:** Updated `createSupabaseEntityStore` in `src/api/base44Client.js` to use `.maybeSingle()` on updates and `.select()` on deletes, throwing explicit permission/not-found errors instead of failing silently when RLS blocks a row.
+  3. **Live Cross-View Sync & Deduplication:** Created `src/lib/useRealtimeSync.js` (combining Supabase Postgres Realtime `postgres_changes` + window `focus` / `visibilitychange` refetching) and wired it into `OpenJobs.jsx`, `ProcessBar.jsx`, `EmployerDashboard.jsx`, `EmployerWebDashboard.jsx`, and `RecruiterWebDashboard.jsx`. All job and application arrays are deduplicated by `id`.
+  4. **Field Parity & Form Completeness:** Updated `JobCard.jsx` to render `employment_type || type` and `work_mode`, added `Location` field to the mobile `+ Post Vacancy` modal in `EmployerDashboard.jsx`, and normalized `is_active !== false` checks everywhere.
+  5. **Realtime Publication & Delete Policy:** Added `for delete` RLS policy on `public.jobs` and added `public.jobs` + `public.applications` to `supabase_realtime` in `supabase/schema.sql`.
+* **Verification:** `npm run typecheck` and `npm run build` passed with 0 errors (`1,819 modules transformed`, `3.59s`).

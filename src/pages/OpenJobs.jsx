@@ -23,6 +23,7 @@ import ResumeReminderBanner from "@/components/app/ResumeReminderBanner";
 import ResumeUpload from "@/components/onboarding/ResumeUpload";
 import PullToRefresh from "@/components/app/PullToRefresh";
 import { matchScore } from "@/lib/match";
+import { useRealtimeSync } from "@/lib/useRealtimeSync";
 
 const MONTH_MS = 2629800000;
 const DEFAULT_RECRUITER_VIDEO =
@@ -74,24 +75,35 @@ export default function OpenJobs() {
   };
 
   const loadData = useCallback(async () => {
+    if (!user?.id) return;
     try {
       const [jobPage, apps, saves] = await Promise.all([
         base44.entities.Job.filter({ is_active: true }, { sort: "-created_date", limit: 100 }),
         base44.entities.Application.filter({ created_by_id: user.id }),
         base44.entities.SavedJob.filter({ created_by_id: user.id }),
       ]);
-      setJobs(jobPage.items || []);
+      const rawJobs = jobPage.items || jobPage || [];
+      const activeUniqueJobs = Array.from(
+        new Map(
+          rawJobs
+            .filter((j) => j && j.is_active !== false)
+            .map((j) => [j.id, j])
+        ).values()
+      );
+      setJobs(activeUniqueJobs);
       setApplications(apps || []);
       setSavedJobs(saves || []);
     } catch (err) {
       console.warn("Error loading open jobs data:", err);
     }
-  }, [user]);
+  }, [user?.id]);
 
   useEffect(() => {
-    if (!user) return;
+    if (!user?.id) return;
     loadData().finally(() => setLoading(false));
-  }, [user, loadData]);
+  }, [user?.id, loadData]);
+
+  useRealtimeSync(["jobs"], loadData, Boolean(user?.id));
 
   // Clean up camera stream on unmount or when modal closes
   const stopCameraStream = useCallback(() => {
@@ -281,6 +293,7 @@ export default function OpenJobs() {
 
   // Apply with Video Pitch Handler
   const apply = async (job) => {
+    if (!job?.id || busyId === job.id || appliedIds.has(job.id)) return;
     setBusyId(job.id);
     const candidatePitch =
       customPitches[job.id]?.uri ||
@@ -500,7 +513,7 @@ export default function OpenJobs() {
                   autoPlay
                   controls
                   playsInline
-                  src={watchingJob.video_url || DEFAULT_RECRUITER_VIDEO}
+                  src={watchingJob.video_url || watchingJob.video_pitch_url || DEFAULT_RECRUITER_VIDEO}
                   className="h-full w-full object-contain"
                 />
               </div>

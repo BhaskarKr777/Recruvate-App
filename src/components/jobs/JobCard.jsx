@@ -32,15 +32,21 @@ export default function JobCard({
           <div className="mt-1 flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-muted-foreground">
             <span className="inline-flex items-center gap-1">
               <MapPin className="h-3 w-3 text-muted-foreground/70" />
-              <span>{job.location}</span>
+              <span>{job.location || "India"}</span>
             </span>
-            {job.employment_type && (
+            {(job.employment_type || job.type) && (
               <>
                 <span className="text-white/[0.15]">•</span>
                 <span className="inline-flex items-center gap-1">
                   <Clock className="h-3 w-3 text-muted-foreground/70" />
-                  <span>{job.employment_type}</span>
+                  <span>{job.employment_type || job.type}</span>
                 </span>
+              </>
+            )}
+            {job.work_mode && (
+              <>
+                <span className="text-white/[0.15]">•</span>
+                <span>{job.work_mode}</span>
               </>
             )}
           </div>

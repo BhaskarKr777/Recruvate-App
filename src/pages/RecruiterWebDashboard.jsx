@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useMemo, useRef } from "react";
+import React, { useState, useEffect, useMemo, useRef, useCallback } from "react";
 import { Link, useNavigate, useLocation } from "react-router-dom";
 import {
   Building2,
@@ -57,6 +57,7 @@ import {
 } from "lucide-react";
 import BrandMark from "@/components/brand/BrandMark";
 import { base44 } from "@/api/base44Client";
+import { useRealtimeSync } from "@/lib/useRealtimeSync";
 
 export default function RecruiterWebDashboard() {
   const navigate = useNavigate();
@@ -546,19 +547,22 @@ export default function RecruiterWebDashboard() {
     setTimeout(() => setToastMessage(""), 3500);
   };
 
-  const loadData = async () => {
+  const loadData = useCallback(async (silent = false) => {
     try {
-      setLoading(true);
+      if (!silent) setLoading(true);
       const user = await base44.auth.me().catch(() => null);
       setCurrentUser(user);
 
-      const jobsRes = await base44.entities.Job.filter({}, { limit: 50 });
-      setVacancies(jobsRes?.items || jobsRes || []);
+      const jobsRes = await base44.entities.Job.filter({}, { sort: "-created_date", limit: 100 });
+      const rawJobs = jobsRes?.items || jobsRes || [];
+      setVacancies(Array.from(new Map(rawJobs.map((j) => [j.id, j])).values()));
 
-      let apps = await base44.entities.Application.filter({}, { limit: 100 });
-      // Ensure candidates are assigned to the new Joining Update stage if not yet seeded
+      let apps = await base44.entities.Application.filter({}, { sort: "-created_date", limit: 100 });
+      // Ensure seed candidates are assigned to the Joining Update stage if present
+      const has112 = (apps || []).some((a) => a.id === "app-112");
+      const has120 = (apps || []).some((a) => a.id === "app-120");
       const hasJoining = (apps || []).some((a) => a.status === "joining" || a.status === "accepted");
-      if (!hasJoining && apps && apps.length > 0) {
+      if (!hasJoining && (has112 || has120)) {
         apps = apps.map((a) => {
           if (a.id === "app-112") {
             return {
@@ -578,28 +582,35 @@ export default function RecruiterWebDashboard() {
           }
           return a;
         });
-        base44.entities.Application.update("app-112", {
-          status: "joining",
-          joining_date: "2026-12-05",
-          joining_status: "Offer Accepted · Background Verification In Progress",
-        }).catch(() => {});
-        base44.entities.Application.update("app-120", {
-          status: "joining",
-          joining_date: "2026-12-18",
-          joining_status: "Offer Accepted · Pre-boarding documentation complete",
-        }).catch(() => {});
+        if (has112) {
+          base44.entities.Application.update("app-112", {
+            status: "joining",
+            joining_date: "2026-12-05",
+            joining_status: "Offer Accepted · Background Verification In Progress",
+          }).catch(() => {});
+        }
+        if (has120) {
+          base44.entities.Application.update("app-120", {
+            status: "joining",
+            joining_date: "2026-12-18",
+            joining_status: "Offer Accepted · Pre-boarding documentation complete",
+          }).catch(() => {});
+        }
       }
-      setApplications(apps || []);
+      setApplications(Array.from(new Map((apps || []).map((a) => [a.id, a])).values()));
     } catch (err) {
       console.warn("Failed to load recruiter data:", err);
     } finally {
-      setLoading(false);
+      if (!silent) setLoading(false);
     }
-  };
+  }, []);
 
   useEffect(() => {
-    loadData();
-  }, []);
+    loadData(false);
+  }, [loadData]);
+
+  const syncData = useCallback(() => loadData(true), [loadData]);
+  useRealtimeSync(["jobs", "applications"], syncData, true);
 
   const handleStatusChange = async (appId, newStatus) => {
     try {
@@ -619,19 +630,20 @@ export default function RecruiterWebDashboard() {
         showToast(`Candidate moved to ${stageLabel} stage`);
       }
     } catch (err) {
-      showToast("Error updating candidate status");
+      showToast(err?.message || "Error updating candidate status");
     }
   };
 
   const handleToggleJob = async (jobId, currentActive) => {
+    const isCurrentlyActive = currentActive !== false;
     try {
-      await base44.entities.Job.update(jobId, { is_active: !currentActive });
+      await base44.entities.Job.update(jobId, { is_active: !isCurrentlyActive });
       setVacancies((prev) =>
-        prev.map((j) => (j.id === jobId ? { ...j, is_active: !currentActive } : j))
+        prev.map((j) => (j.id === jobId ? { ...j, is_active: !isCurrentlyActive } : j))
       );
-      showToast(!currentActive ? "Vacancy reactivated" : "Vacancy paused");
+      showToast(!isCurrentlyActive ? "Vacancy reactivated" : "Vacancy paused");
     } catch (err) {
-      showToast("Error updating vacancy");
+      showToast(err?.message || "Error updating vacancy");
     }
   };
 

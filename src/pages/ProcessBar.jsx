@@ -6,6 +6,7 @@ import { ArrowUpRight, Rocket } from "lucide-react";
 import PipelineBars from "@/components/process/PipelineBars";
 import ApplicationCard from "@/components/process/ApplicationCard";
 import PullToRefresh from "@/components/app/PullToRefresh";
+import { useRealtimeSync } from "@/lib/useRealtimeSync";
 
 export default function ProcessBar() {
   const { user, basePath } = useApp();
@@ -19,6 +20,7 @@ export default function ProcessBar() {
   }, []);
 
   const loadData = useCallback(async () => {
+    if (!user?.id) return;
     try {
       const records = await base44.entities.Application.filter({ created_by_id: user.id });
       const sorted = [...records].sort(
@@ -30,12 +32,14 @@ export default function ProcessBar() {
     } catch (err) {
       console.warn("Error loading applications:", err);
     }
-  }, [user]);
+  }, [user?.id]);
 
   useEffect(() => {
-    if (!user) return;
+    if (!user?.id) return;
     loadData().finally(() => setLoading(false));
-  }, [user, loadData]);
+  }, [user?.id, loadData]);
+
+  useRealtimeSync(["applications"], loadData, Boolean(user?.id));
 
   return (
     <PullToRefresh onRefresh={loadData}>

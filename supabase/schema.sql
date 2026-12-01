@@ -269,3 +269,21 @@ drop policy if exists "Public read videos" on storage.objects;
 create policy "Public read videos"
   on storage.objects for select
   using (bucket_id = 'videos');
+
+-- 4. REALTIME PUBLICATION (live sync for jobs & applications) ----------------
+
+do $$
+begin
+  if not exists (
+    select 1 from pg_publication_tables
+    where pubname = 'supabase_realtime' and schemaname = 'public' and tablename = 'jobs'
+  ) then
+    alter publication supabase_realtime add table public.jobs;
+  end if;
+  if not exists (
+    select 1 from pg_publication_tables
+    where pubname = 'supabase_realtime' and schemaname = 'public' and tablename = 'applications'
+  ) then
+    alter publication supabase_realtime add table public.applications;
+  end if;
+end $$;

@@ -1093,6 +1093,7 @@ function mapSupabaseUser(sbUser) {
       (email ? email.split("@")[0].replace(/[._]/g, " ").replace(/\b\w/g, (c) => c.toUpperCase()) : "User"),
     company_name: meta.company_name || (isEmp ? "Recruvate Pan India" : ""),
     role: meta.role || (isEmp ? "employer" : "candidate"),
+    is_anonymous: Boolean(sbUser.is_anonymous),
   };
 }
 
@@ -1120,8 +1121,15 @@ function createSupabaseEntityStore(entityName) {
 
       const { data, error } = await query;
       if (error) throw new Error(error.message);
-      const rows = data || [];
-      return entityName === "Job" ? { items: rows } : rows;
+      const uniqueRows = [];
+      const seenIds = new Set();
+      for (const row of data || []) {
+        if (!row?.id || !seenIds.has(row.id)) {
+          if (row?.id) seenIds.add(row.id);
+          uniqueRows.push(row);
+        }
+      }
+      return entityName === "Job" ? { items: uniqueRows } : uniqueRows;
     },
 
     async create(data) {
@@ -1151,14 +1159,24 @@ function createSupabaseEntityStore(entityName) {
         .update({ ...patch, updated_date: new Date().toISOString() })
         .eq("id", id)
         .select()
-        .single();
+        .maybeSingle();
       if (error) throw new Error(error.message);
+      if (!updated) {
+        throw new Error(`Permission denied or record not found when updating ${entityName}`);
+      }
       return updated;
     },
 
     async delete(id) {
-      const { error } = await supabase.from(table).delete().eq("id", id);
+      const { data: deleted, error } = await supabase
+        .from(table)
+        .delete()
+        .eq("id", id)
+        .select();
       if (error) throw new Error(error.message);
+      if (!deleted || deleted.length === 0) {
+        throw new Error(`Permission denied or record not found when deleting ${entityName}`);
+      }
       return true;
     },
 
@@ -1221,6 +1239,36 @@ const supabaseAuth = {
   },
 
   async loginAsDemoEmployer() {
+    const { data: sessionData } = await supabase.auth.getSession().catch(() => ({ data: { session: null } }));
+    if (sessionData?.session?.user) {
+      const { data: updated } = await supabase.auth.updateUser({
+        data: {
+          role: "employer",
+          company_name: sessionData.session.user.user_metadata?.company_name || "Recruvate Pan India",
+          full_name: sessionData.session.user.user_metadata?.full_name || "Priya Sharma",
+        },
+      });
+      await supabase.auth.refreshSession().catch(() => {});
+      const mapped = mapSupabaseUser(updated?.user || sessionData.session.user);
+      return { access_token: sessionData.session.access_token || "", user: mapped };
+    }
+
+    if (typeof supabase.auth.signInAnonymously === "function") {
+      const { data, error } = await supabase.auth.signInAnonymously({
+        options: {
+          data: {
+            role: "employer",
+            full_name: "Priya Sharma",
+            company_name: "Recruvate Pan India",
+          },
+        },
+      });
+      if (!error && data?.user) {
+        const mapped = mapSupabaseUser(data.user);
+        return { access_token: data.session?.access_token || "", user: mapped };
+      }
+    }
+
     return mockAuth.loginAsDemoEmployer();
   },
 

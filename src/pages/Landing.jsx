@@ -45,7 +45,7 @@ export default function Landing() {
   }, [isAuthenticated, user, navigate]);
 
   const candidateTarget =
-    isAuthenticated && user && user.role !== "employer"
+    isAuthenticated && user && !user.is_anonymous
       ? getCandidateBasePath(user)
       : "/login";
   return (

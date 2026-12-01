@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useRef, useMemo } from "react";
+import React, { useState, useEffect, useRef, useMemo, useCallback } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import { 
   Building2, 
@@ -28,6 +28,7 @@ import {
 } from "lucide-react";
 import BrandMark from "@/components/brand/BrandMark";
 import { base44 } from "@/api/base44Client";
+import { useRealtimeSync } from "@/lib/useRealtimeSync";
 
 export default function EmployerDashboard() {
   const navigate = useNavigate();
@@ -228,27 +229,31 @@ export default function EmployerDashboard() {
     setTimeout(() => setToast(""), 3000);
   };
 
-  const loadData = async () => {
+  const loadData = useCallback(async (silent = false) => {
     try {
-      setLoading(true);
+      if (!silent) setLoading(true);
       const user = await base44.auth.me().catch(() => null);
       setCurrentUser(user);
 
-      const jobsRes = await base44.entities.Job.filter({}, { limit: 50 });
-      setVacancies(jobsRes?.items || jobsRes || []);
+      const jobsRes = await base44.entities.Job.filter({}, { sort: "-created_date", limit: 100 });
+      const rawJobs = jobsRes?.items || jobsRes || [];
+      setVacancies(Array.from(new Map(rawJobs.map((j) => [j.id, j])).values()));
 
-      const apps = await base44.entities.Application.filter({}, { limit: 100 });
-      setApplications(apps || []);
+      const apps = await base44.entities.Application.filter({}, { sort: "-created_date", limit: 100 });
+      setApplications(Array.from(new Map((apps || []).map((a) => [a.id, a])).values()));
     } catch (err) {
       console.warn("Failed to load HR data:", err);
     } finally {
-      setLoading(false);
+      if (!silent) setLoading(false);
     }
-  };
+  }, []);
 
   useEffect(() => {
-    loadData();
-  }, []);
+    loadData(false);
+  }, [loadData]);
+
+  const syncData = useCallback(() => loadData(true), [loadData]);
+  useRealtimeSync(["jobs", "applications"], syncData, true);
 
   const handleStatusChange = async (appId, newStatus) => {
     try {
@@ -258,19 +263,20 @@ export default function EmployerDashboard() {
       );
       showToast(`Status updated to: ${newStatus}`);
     } catch (err) {
-      showToast("Failed to update status");
+      showToast(err?.message || "Failed to update status");
     }
   };
 
   const handleToggleJob = async (jobId, currentActive) => {
+    const isCurrentlyActive = currentActive !== false;
     try {
-      await base44.entities.Job.update(jobId, { is_active: !currentActive });
+      await base44.entities.Job.update(jobId, { is_active: !isCurrentlyActive });
       setVacancies((prev) =>
-        prev.map((j) => (j.id === jobId ? { ...j, is_active: !currentActive } : j))
+        prev.map((j) => (j.id === jobId ? { ...j, is_active: !isCurrentlyActive } : j))
       );
-      showToast(!currentActive ? "Vacancy activated" : "Vacancy paused");
+      showToast(!isCurrentlyActive ? "Vacancy activated" : "Vacancy paused");
     } catch (err) {
-      showToast("Error updating vacancy");
+      showToast(err?.message || "Error updating vacancy");
     }
   };
 
@@ -426,7 +432,7 @@ export default function EmployerDashboard() {
                 <Briefcase className="h-3.5 w-3.5 text-primary" />
               </div>
               <p className="mt-1 font-heading text-xl font-black text-foreground">
-                {vacancies.filter((v) => v.is_active).length}
+                {vacancies.filter((v) => v.is_active !== false).length}
               </p>
             </div>
 
@@ -655,6 +661,7 @@ export default function EmployerDashboard() {
               <div className="space-y-2.5">
                 {vacancies.map((job) => {
                   const count = applications.filter((a) => a.job_id === job.id).length;
+                  const isActive = job.is_active !== false;
                   return (
                     <div
                       key={job.id}
@@ -668,9 +675,9 @@ export default function EmployerDashboard() {
                           </p>
                         </div>
                         <span className={`rounded-full px-2 py-0.5 text-[10px] font-extrabold uppercase tracking-wider ${
-                          job.is_active ? "bg-emerald-500/15 text-emerald-400" : "bg-muted text-muted-foreground"
+                          isActive ? "bg-emerald-500/15 text-emerald-400" : "bg-muted text-muted-foreground"
                         }`}>
-                          {job.is_active ? "Active" : "Paused"}
+                          {isActive ? "Active" : "Paused"}
                         </span>
                       </div>
 
@@ -694,10 +701,10 @@ export default function EmployerDashboard() {
                       <div className="flex items-center justify-between pt-2 text-xs border-t border-white/[0.06]">
                         <button
                           type="button"
-                          onClick={() => handleToggleJob(job.id, job.is_active)}
+                          onClick={() => handleToggleJob(job.id, isActive)}
                           className="flex items-center gap-1 text-[11px] font-semibold text-muted-foreground hover:text-primary transition cursor-pointer"
                         >
-                          {job.is_active ? (
+                          {isActive ? (
                             <>
                               <PauseCircle className="h-3.5 w-3.5" />
                               <span>Pause Hiring</span>
@@ -1073,6 +1080,17 @@ export default function EmployerDashboard() {
                       <option value="In-office">In-office</option>
                     </select>
                   </div>
+                </div>
+
+                <div>
+                  <label className="mb-1 block font-bold text-muted-foreground uppercase text-[10px]">Location</label>
+                  <input
+                    type="text"
+                    placeholder="e.g. Bengaluru · Hybrid"
+                    value={newLocation}
+                    onChange={(e) => setNewLocation(e.target.value)}
+                    className="h-9 w-full rounded-xl border border-white/[0.08] bg-muted/40 px-3 text-xs text-foreground outline-none transition focus:border-primary/50"
+                  />
                 </div>
 
                 <div className="grid grid-cols-2 gap-2">

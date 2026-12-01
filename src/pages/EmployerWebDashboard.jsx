@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useMemo, useRef } from "react";
+import React, { useState, useEffect, useMemo, useRef, useCallback } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import {
   Building2,
@@ -34,6 +34,7 @@ import {
 } from "lucide-react";
 import BrandMark from "@/components/brand/BrandMark";
 import { base44 } from "@/api/base44Client";
+import { useRealtimeSync } from "@/lib/useRealtimeSync";
 
 export default function EmployerWebDashboard() {
   const navigate = useNavigate();
@@ -165,27 +166,31 @@ export default function EmployerWebDashboard() {
   };
 
   // Load Vacancies and Applicants
-  const loadData = async () => {
+  const loadData = useCallback(async (silent = false) => {
     try {
-      setLoading(true);
+      if (!silent) setLoading(true);
       const user = await base44.auth.me().catch(() => null);
       setCurrentUser(user);
 
-      const jobsRes = await base44.entities.Job.filter({}, { limit: 50 });
-      setVacancies(jobsRes?.items || jobsRes || []);
+      const jobsRes = await base44.entities.Job.filter({}, { sort: "-created_date", limit: 100 });
+      const rawJobs = jobsRes?.items || jobsRes || [];
+      setVacancies(Array.from(new Map(rawJobs.map((j) => [j.id, j])).values()));
 
-      const apps = await base44.entities.Application.filter({}, { limit: 100 });
-      setApplications(apps || []);
+      const apps = await base44.entities.Application.filter({}, { sort: "-created_date", limit: 100 });
+      setApplications(Array.from(new Map((apps || []).map((a) => [a.id, a])).values()));
     } catch (err) {
       console.warn("Failed to load recruiter data:", err);
     } finally {
-      setLoading(false);
+      if (!silent) setLoading(false);
     }
-  };
+  }, []);
 
   useEffect(() => {
-    loadData();
-  }, []);
+    loadData(false);
+  }, [loadData]);
+
+  const syncData = useCallback(() => loadData(true), [loadData]);
+  useRealtimeSync(["jobs", "applications"], syncData, true);
 
   // Demo Mark Verified
   const handleMarkVerified = () => {
@@ -278,7 +283,7 @@ export default function EmployerWebDashboard() {
           : `Paused hiring for "${job.title}"`
       );
     } catch (err) {
-      showToast("Failed to update opening status");
+      showToast(err?.message || "Failed to update opening status");
     }
   };
 
