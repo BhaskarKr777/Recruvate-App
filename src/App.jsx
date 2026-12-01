@@ -22,6 +22,13 @@ import EmployerLogin from '@/pages/EmployerLogin';
 import EmployerOnboarding from '@/pages/EmployerOnboarding';
 import EmployerDashboard from '@/pages/EmployerDashboard';
 import RecruiterWebDashboard from '@/pages/RecruiterWebDashboard';
+import EmployerWebDashboard from '@/pages/EmployerWebDashboard';
+import { getCandidateBasePath } from '@/lib/candidateSlug';
+
+const CandidateLegacyRedirect = ({ subPath = "" }) => {
+  const { user } = useAuth();
+  return <Navigate to={`${getCandidateBasePath(user)}${subPath}`} replace />;
+};
 
 const AuthenticatedApp = () => {
   const { user, isAuthenticated, isLoadingAuth, isLoadingPublicSettings, authError } = useAuth();
@@ -43,21 +50,27 @@ const AuthenticatedApp = () => {
   // Render the main app
   return (
     <Routes>
-      {/* Public Pages */}
+      {/* Public Landing Pages (Both / and /landing in Mobile App Frame) */}
+      <Route path="/" element={<Landing />} />
       <Route path="/landing" element={<Landing />} />
       <Route path="/employer/login" element={<EmployerLogin />} />
       <Route path="/hr/login" element={<EmployerLogin />} />
       <Route path="/employer/onboarding" element={<EmployerOnboarding />} />
+      {/* Mobile App View (App Demo Mode - Centered Phone Frame with Swipe Video Decisions) */}
       <Route path="/employer/dashboard" element={<EmployerDashboard />} />
+      <Route path="/recruiter/dashboard" element={<EmployerDashboard />} />
       <Route path="/employer" element={<Navigate to="/employer/dashboard" replace />} />
       <Route path="/hr" element={<Navigate to="/employer/dashboard" replace />} />
-      <Route path="/hr/dashboard" element={<EmployerDashboard />} />
-
-      {/* Recruiter / HR Web Dashboard */}
-      <Route path="/recruiter/dashboard" element={<RecruiterWebDashboard />} />
+      <Route path="/hr/dashboard" element={<Navigate to="/employer/dashboard" replace />} />
       <Route path="/recruiter" element={<Navigate to="/recruiter/dashboard" replace />} />
-      <Route path="/employer/web-dashboard" element={<RecruiterWebDashboard />} />
-      <Route path="/employer/web" element={<Navigate to="/recruiter/dashboard" replace />} />
+
+      {/* Enterprise Web ATS & HR Portal (Desktop Full-Width Web Experience) */}
+      <Route path="/employer-web/dashboard" element={<EmployerWebDashboard />} />
+      <Route path="/employer-web/dashborad" element={<Navigate to="/employer-web/dashboard" replace />} />
+      <Route path="/employer-web/workspace" element={<RecruiterWebDashboard />} />
+      <Route path="/employer-web" element={<Navigate to="/employer-web/dashboard" replace />} />
+      <Route path="/employer/web-dashboard" element={<Navigate to="/employer-web/workspace" replace />} />
+      <Route path="/employer/web" element={<Navigate to="/employer-web/workspace" replace />} />
 
       {/* Candidate Auth */}
       <Route path="/login" element={<Login />} />
@@ -65,18 +78,20 @@ const AuthenticatedApp = () => {
       <Route path="/forgot-password" element={<ForgotPassword />} />
       <Route path="/reset-password" element={<ResetPassword />} />
 
-      {/* When not authenticated, visiting root shows Landing Page */}
-      <Route element={<ProtectedRoute unauthenticatedElement={<Landing />} />}>
+      {/* Protected Candidate Onboarding & Specific /profile-username-id Workspace */}
+      <Route element={<ProtectedRoute unauthenticatedElement={<Navigate to="/login" replace />} />}>
         <Route path="/onboarding" element={<Onboarding />}>
           <Route index element={<Navigate to="details" replace />} />
           <Route path="details" element={<OnboardingDetails />} />
           <Route path="socials" element={<OnboardingSocials />} />
           <Route path="video" element={<OnboardingVideo />} />
         </Route>
+        <Route path="/process" element={<CandidateLegacyRedirect subPath="/process" />} />
+        <Route path="/profile" element={<CandidateLegacyRedirect subPath="/profile" />} />
         <Route element={<AppShell />}>
-          <Route path="/" element={<></>} />
-          <Route path="/process" element={<></>} />
-          <Route path="/profile" element={<></>} />
+          <Route path="/:candidateSlug" element={<></>} />
+          <Route path="/:candidateSlug/process" element={<></>} />
+          <Route path="/:candidateSlug/profile" element={<></>} />
         </Route>
       </Route>
 
@@ -88,11 +103,7 @@ const AuthenticatedApp = () => {
 
 const AppFrame = () => {
   const location = useLocation();
-  const isWebDashboard =
-    location.pathname.startsWith('/recruiter') ||
-    location.pathname.startsWith('/employer/dashboard') ||
-    location.pathname.startsWith('/employer/web') ||
-    location.pathname.startsWith('/hr/dashboard');
+  const isWebDashboard = location.pathname.startsWith('/employer-web');
 
   if (isWebDashboard) {
     return (

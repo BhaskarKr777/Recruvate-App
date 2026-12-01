@@ -8,6 +8,7 @@ import TextField from "@/components/auth/TextField";
 import PasswordStrength from "@/components/auth/PasswordStrength";
 import OtpStep from "@/components/auth/OtpStep";
 import { safeReturnTo } from "@/lib/authReturnTo";
+import { getCandidateBasePath } from "@/lib/candidateSlug";
 
 const PHONE_KEY = "hru_signup_phone";
 
@@ -72,12 +73,13 @@ export default function AuthScreen({ initialMode = "signup" }) {
         localStorage.setItem(PHONE_KEY, phone.trim());
         setStep("otp");
       } else {
-        await base44.auth.loginViaEmailPassword(email.trim(), password);
+        const res = await base44.auth.loginViaEmailPassword(email.trim(), password);
         try {
           await base44.auth.resendOtp(email.trim());
         } catch (sendError) {
           // Password already authenticated the session — don't trap the user here.
-          window.location.href = safeReturnTo();
+          const returnTarget = safeReturnTo();
+          window.location.href = returnTarget === "/" ? getCandidateBasePath(res?.user) : returnTarget;
           return;
         }
         setStep("otp");

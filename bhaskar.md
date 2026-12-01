@@ -908,6 +908,91 @@ This file explains in **simple words**:
 
 ---
 
+### 52. Recruiter Video Playback & Candidate 60s Video Pitch ("Video Add Option") on Job Cards
+
+* **What was asked:**
+  The user asked: *"after recruter are posting jobs here the job seekers can see the video add option in this plcae"* with a screenshot of the candidate's Open Jobs feed (`OpenJobs.jsx`).
+
+* **How it was implemented:**
+  1. **Recruiter Job Video Publishing ([`src/pages/EmployerDashboard.jsx`](file:///c:/MyCode/RecruvateApp/Recruvate-App/src/pages/EmployerDashboard.jsx)):**
+     - When recruiters post vacancies using the "Post a job with video" form, any selected video file or default 90-second hiring team intro video is saved with `has_video: true`, `video_url: ...`, and `video_duration: "90s"`.
+     - File selection feedback displays the selected video filename.
+  2. **Job Card Video Integrations ([`src/components/jobs/JobCard.jsx`](file:///c:/MyCode/RecruvateApp/Recruvate-App/src/components/jobs/JobCard.jsx)):**
+     - **Recruiter Video Pitch Banner**: Added a dedicated `[ ▶ Recruiter Video Pitch (90s) ]` banner with a "Watch" button on every job card.
+     - **Candidate Video Pitch Option ("Video Add Option")**: Added a `[ 🎥 Video Pitch (Recommended) ]` row with an interactive `+ Add Video` / `Review / Change` button.
+     - **Dynamic Apply CTA**: The apply button dynamically adapts to `Apply with Video Pitch →` once attached, or `Applied with 48h Clock` once submitted.
+  3. **Video Modals & Application Flow ([`src/pages/OpenJobs.jsx`](file:///c:/MyCode/RecruvateApp/Recruvate-App/src/pages/OpenJobs.jsx)):**
+     - **Recruiter Video Modal**: Plays the 90-second video overview, displays salary/skills metadata, and provides an instant "Apply Now with Video Pitch" shortcut.
+     - **Candidate 60-Second Video Pitch Modal**: Allows candidates to:
+       - Record live with webcam/camera with a 60-second countdown timer
+       - Upload MP4/WebM video files with preview
+       - 1-click attach pre-verified/instant candidate demo pitch
+       - Use verified onboarding intro video
+     - Attaching or applying immediately pushes `video_pitch_url` into the ATS pipeline so recruiters can review it in the Pitch Theater on `/recruiter/dashboard`.
+
+* **What it does now:**
+  When recruiters post jobs with videos, job seekers immediately see both the recruiter's 90-second video preview and the "+ Add Video" pitch option on their job cards. Candidates can watch the role walkthrough, record or upload their 60-second pitch, and submit with guaranteed 48-hour response tracking.
+
+---
+
+### 53. Human-Centric Natural UI Refinement for Job Cards (`JobCard.jsx`)
+
+* **What was asked:**
+  The user requested: *"make the ui more natural its looking toomuch ai"*, sharing a screenshot showing stacked colorful containers with redundant buttons (orange watch pill button, green camera chip, orange review button, and glowing button effects).
+
+* **How it was implemented:**
+  1. **Eliminated Stacked Clutter ([`src/components/jobs/JobCard.jsx`](file:///c:/MyCode/RecruvateApp/Recruvate-App/src/components/jobs/JobCard.jsx)):**
+     - Replaced the two stacked bulky widget containers with a single, sleek interactive media row for the Recruiter Video Pitch (`Recruiter Video Pitch (90s) · Watch →`).
+     - Replaced the secondary button box for Candidate Video Pitch with a clean, natural single-line status row (`✓ 60s video pitch attached · Change` or `Attach 60s video pitch (optional) · + Add video`).
+  2. **Harmonized Color Palette:**
+     - Removed competing neon highlights (bright blue pill, neon green salary text, bright orange container backgrounds).
+     - Standardized on deep charcoal surfaces (`bg-card`), crisp neutral typography, subtle hairlines (`border-white/[0.08]`), and a single focused brand primary button (`bg-primary hover:bg-primary/90 text-white`).
+  3. **Natural Mobile Proportions:**
+     - Clean `h-11 rounded-xl` touch targets for the Apply button and bookmark icon.
+     - Natural, readable line-height and text spacing that feels like an authentically designed human product.
+  4. **Preserved All Functionality:**
+     - Recruiter video playback modal, candidate webcam/upload video pitch modal, match score, salary, and bookmarks all remain 100% active.
+
+* **What it does now:**
+  The job cards now have an understated, human-crafted mobile app feel without the cluttered "AI template" aesthetic of stacked colored badges.
+
+---
+
+### 54. Mobile App HR Dashboard (`/employer/dashboard`) & Swipe-to-Decide Video Pitch Review
+
+* **What was asked:**
+  The user requested: *"here after login i want hr dashborad in movile view cause its a app demo so afetr login http://localhost:5173/employer/dashboard i want movile view of this and http://localhost:5173/recruiter/dashboard mobile video of this like the photo is shared i want this swipe annimation in this mobile view"*, with screenshot `media_1796073097271_797725d0.png` showing the candidate video pitch review modal with live swipe-to-decide gestures (`Swipe Left (Decline)` / `Swipe Right (Shortlist)`).
+
+* **How it was implemented:**
+  1. **Mobile App Frame for HR Dashboard ([`src/pages/EmployerDashboard.jsx`](file:///c:/MyCode/RecruvateApp/Recruvate-App/src/pages/EmployerDashboard.jsx)):**
+     - Structured as a dedicated centered mobile app (`max-w-md mx-auto min-h-screen pb-20`).
+     - **Header**: Brand mark, HR mode badge, recruiter identity (`Priya Sharma · Lead Recruiter`), and quick link to `Web ATS` (`/recruiter/dashboard`).
+     - **KPI Metrics (2x2 Grid)**: Active Jobs, Applicants, Video Pitches, and 48h SLA Due count.
+     - **Segment Tabs**: `Applicants ({count})` and `Vacancies ({count})`.
+     - **Search & Filter Chips**: Search candidate, role, or skills; filter by `All`, `Shortlisted`, `Interview`, `Offers`, `Joining`.
+     - **Candidate Cards**: Displays candidate initials avatar, role, match percentage, 48h SLA clock badge (`6h left (Action Needed)`), and quick action buttons (`▶ Pitch` and `📄 CV`).
+     - **Vacancies Tab**: Manage active openings, view applicants, pause/resume hiring, and "+ Post Vacancy with Video".
+     - **Bottom Mobile Navigation**: Fast switching between `Applicants`, `Vacancies`, `+ Post`, and `Web ATS`.
+  2. **Interactive Swipe-to-Decide Video Modal (Matching Screenshot):**
+     - Configured on both [`src/pages/EmployerDashboard.jsx`](file:///c:/MyCode/RecruvateApp/Recruvate-App/src/pages/EmployerDashboard.jsx) and [`src/pages/RecruiterWebDashboard.jsx`](file:///c:/MyCode/RecruvateApp/Recruvate-App/src/pages/RecruiterWebDashboard.jsx):
+     - **Header**: Candidate Name (`Pooja Varma`), Applied Role (`Senior Technical Recruiter`), and quick switcher pills (`▶ Pitch`, `📄 CV`, `✕`).
+     - **Responsive Video Player**: Autoplay, full controls, 16:9 aspect ratio.
+     - **Touch & Mouse Drag Swipe Gestures**:
+       - Dragging right triggers live glowing emerald **"SHORTLIST"** stamp with checkmark.
+       - Dragging left triggers live glowing rose **"DECLINE"** stamp with X.
+     - **Decision Buttons**:
+       - `[ ✓ Shortlist Candidate ]` (orange primary button).
+       - `[ ✕ Decline ]` (dark secondary button).
+     - **Footer Hint**: `👈 Swipe Left (Decline)  {index} of {total}  Swipe Right (Shortlist) 👉`.
+     - **Instant DB Sync & Queue Advancement**: Swiping updates candidate status in the database (`base44.entities.Application.update`) and automatically advances to the next candidate in the queue.
+  3. **Build Verification**:
+     - `npm run typecheck` and `npm run build` completed with 0 errors.
+
+* **What it does now:**
+  Logging in as HR immediately lands the user in a native mobile app dashboard experience. Tapping `Pitch` opens the video theater with live swipe-left to decline and swipe-right to shortlist gestures, matching the user's screenshot.
+
+---
+
 ## Summary of Commands to Run
 
 To run the app right now:
@@ -920,3 +1005,79 @@ Then open your browser to: **http://127.0.0.1:5173/**
 - Landing Page: **http://127.0.0.1:5173/** or **http://127.0.0.1:5173/landing**
 - HR / Employer Login: **http://127.0.0.1:5173/employer/login**
 - Candidate Portal: **http://127.0.0.1:5173/login**
+
+
+---
+
+### 55. Mobile App Demo Separation & Enterprise Web Slugs Architecture (December 1, 2026)
+
+* **User Objective & Architectural Separation:**
+  1. **Mobile App Demo Mode**:
+     - Logging in at `/employer/login` directs straight into the **Mobile App View** at `/employer/dashboard`.
+     - Both `/employer/dashboard` and `/recruiter/dashboard` now render the dedicated mobile app interface inside a centered mobile phone frame (`max-w-md` container with subtle ambient dark glow and hairlines).
+     - Full interactive touch & mouse swipe decision mechanics (Swipe Left to Decline, Swipe Right to Shortlist) with live visual stamps and automatic candidate queue advancement.
+  2. **Enterprise Desktop Web Slugs**:
+     - Web HR Portal Dashboard slug changed to: `/employer-web/dashboard` (with alias `/employer-web/dashborad`).
+     - Web Recruiter / Talent Workspace ATS slug changed to: `/employer-web/workspace` (with aliases `/employer/web-dashboard` and `/employer/web`).
+     - Both web dashboards run in full-width desktop mode (`isWebDashboard` enabled) with top floating navbars, multi-stage pipelines, and instant one-click switcher links back to the Mobile App Demo.
+
+* **Files Updated & Created:**
+  - `src/App.jsx`:
+    - Updated `AppFrame` logic: only routes starting with `/employer-web` or `/landing` use the full-width web frame; all other dashboard routes (`/employer/dashboard`, `/recruiter/dashboard`) use the centered mobile phone app frame.
+    - Added routes for `/employer-web/dashboard`, `/employer-web/dashborad`, and `/employer-web/workspace`.
+    - Mapped `/employer/dashboard` and `/recruiter/dashboard` to the mobile `EmployerDashboard`.
+  - `src/pages/EmployerWebDashboard.jsx`:
+    - Preserved and modernized the Desktop Web HR Portal with 4 primary views (`Dashboard`, `Candidates`, `Team & access`, `Logs`).
+    - Added direct navigation pills to the Desktop Talent Workspace (`/employer-web/workspace`) and Mobile App View (`/employer/dashboard`).
+  - `src/pages/RecruiterWebDashboard.jsx`:
+    - Updated top navbar back link to point to `/employer-web/dashboard` and added quick switcher link to the Mobile App Demo (`/employer/dashboard`).
+  - `src/pages/EmployerDashboard.jsx`:
+    - Added header and bottom nav links to open the Desktop Web HR Portal (`/employer-web/dashboard`) and Desktop Web ATS (`/employer-web/workspace`).
+
+* **Verification:**
+  - `npm run typecheck` passed with 0 errors.
+  - `npm run build` compiled 1,909 modules in 2.87s with 0 errors.
+
+
+* **Header & Bottom Nav Streamlining (December 1, 2026):**
+  - Removed `Web HR` and `Web ATS` pills from the mobile header in `src/pages/EmployerDashboard.jsx`.
+  - Removed `Web ATS` from the mobile bottom navigation bar; streamlined to clean 3-action mobile navigation: `Applicants`, `Post Job` (+ button), and `Vacancies`.
+  - Re-verified `npm run typecheck` and `npm run build` (0 errors).
+
+
+* **Desktop Web Navigation Cleanup (December 1, 2026):**
+  - Removed `Mobile App Demo` from the top navigation in `src/pages/EmployerWebDashboard.jsx`.
+  - Removed `Mobile App Demo` from the top navigation in `src/pages/RecruiterWebDashboard.jsx`.
+  - Both web headers now strictly maintain enterprise web navigation without mobile demo switcher pills.
+  - Re-verified `npm run typecheck` and `npm run build` (0 errors).
+
+
+* **Landing Page Mobile View & Candidate Specific Slugs (December 1, 2026):**
+  - Removed `/landing` from `isWebDashboard` in `src/App.jsx` so both `/` and `/landing` render the main Landing Page inside the centered mobile phone frame (`max-w-md`), never full-width desktop view.
+  - Mapped both `/` and `/landing` publicly to `Landing.jsx`.
+  - Created `src/lib/candidateSlug.js` (`buildCandidateSlug`, `getCandidateBasePath`, `isCandidateWorkspaceSlug`) generating production-ready user-specific slugs in the format `/profile-<username>-<id>` (e.g., `/profile-palak-cgfsywka`).
+  - Updated candidate app routes (`/:candidateSlug`, `/:candidateSlug/process`, `/:candidateSlug/profile`) in `src/App.jsx`, `src/components/app/AppShell.jsx`, and `src/components/app/BottomNav.jsx`.
+  - Updated post-login, OTP verification, Google OAuth, onboarding completion, and Landing links across `AuthScreen.jsx`, `OtpStep.jsx`, `base44Client.js`, `Onboarding.jsx`, `onboarding/Video.jsx`, `ProcessBar.jsx`, `Profile.jsx`, and `Landing.jsx`.
+  - Re-verified `npm run typecheck` and `npm run build` (0 errors).
+
+
+---
+
+### 56. Base44 Removal & Production Migration to Supabase + Vercel / Cloudflare Pages (December 1, 2026)
+
+* **Dependency & Vite Cleanup:**
+  - Uninstalled `@base44/sdk` and `@base44/vite-plugin` and installed `@supabase/supabase-js`.
+  - Updated `vite.config.js` to use clean `@vitejs/plugin-react` without Base44 Vite plugin hooks.
+  - Updated `src/lib/app-params.js` to drop `@base44/sdk` and read `VITE_SUPABASE_URL` / `VITE_SUPABASE_ANON_KEY`.
+
+* **Supabase Client, Auth, Postgres & Storage Integration:**
+  - Created `src/lib/supabaseClient.js` initializing the Supabase client when `VITE_SUPABASE_URL` and `VITE_SUPABASE_ANON_KEY` are configured.
+  - Replaced Base44 SDK logic in `src/api/base44Client.js` with `supabaseAuth`, `createSupabaseEntityStore`, and `supabaseIntegrations.Core.UploadPrivateFile` (routing video uploads to `videos` bucket and CVs/resumes to private `resumes` bucket via 7-day signed URLs, while retaining seamless offline/local fallback when env vars are unset).
+  - Updated `src/lib/AuthContext.jsx` to check Supabase auth sessions and listen to `supabase.auth.onAuthStateChange` (supporting OAuth, OTP, and password recovery).
+  - Updated `src/pages/ResetPassword.jsx` to support Supabase recovery links (`#access_token=...&type=recovery`).
+  - Wired `UploadPrivateFile` into `OpenJobs.jsx`, `EmployerDashboard.jsx`, and `EmployerWebDashboard.jsx` so candidate pitches and HR vacancy videos upload to Supabase Storage.
+
+* **Deployment & Database Artifacts:**
+  - Created `supabase/schema.sql` defining the 6 Postgres tables (`jobs`, `candidate_profiles`, `employer_profiles`, `applications`, `saved_jobs`, `notifications`), indexes, RLS policies, and `resumes` / `videos` storage buckets.
+  - Created `vercel.json`, `.env.example`, and `DEPLOY.md` for deployment to Vercel or Cloudflare Pages.
+  - Verified `npm run typecheck` and `npm run build` (0 errors, 1,808 modules transformed in 2.38s).

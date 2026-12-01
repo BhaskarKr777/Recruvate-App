@@ -2,6 +2,7 @@ import React, { useEffect, useState } from "react";
 import { Outlet, useNavigate } from "react-router-dom";
 import { base44 } from "@/api/base44Client";
 import { useAuth } from "@/lib/AuthContext";
+import { getCandidateBasePath } from "@/lib/candidateSlug";
 
 export default function Onboarding() {
   const { user } = useAuth();
@@ -17,7 +18,7 @@ export default function Onboarding() {
         const records = await base44.entities.CandidateProfile.filter({ created_by_id: user.id });
         const existing = records?.[0];
         if (existing?.onboarding_complete) {
-          navigate("/", { replace: true });
+          navigate(getCandidateBasePath(user, existing), { replace: true });
           return;
         }
         const record =

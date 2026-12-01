@@ -1,28 +1,29 @@
-import { getAccessToken } from '@base44/sdk';
-
 const isNode = typeof window === 'undefined';
 
 const isClearAccessTokenRequested = () =>
-	!isNode && new URLSearchParams(window.location.search).get("clear_access_token") === 'true';
+  !isNode && new URLSearchParams(window.location.search).get('clear_access_token') === 'true';
 
 const clearStoredAccessToken = () => {
-	window.localStorage.removeItem('base44_access_token');
-	window.localStorage.removeItem('token');
-}
+  window.localStorage.removeItem('base44_access_token');
+  window.localStorage.removeItem('token');
+};
 
 const getAppParams = () => {
-	if (isClearAccessTokenRequested()) {
-		clearStoredAccessToken();
-	}
-	return {
-		appId: import.meta.env.VITE_BASE44_APP_ID,
-		token: getAccessToken(),
-		functionsVersion: (!isNode && new URLSearchParams(window.location.search).get("functions_version")?.trim()) || import.meta.env.VITE_BASE44_FUNCTIONS_VERSION,
-		appBaseUrl: import.meta.env.VITE_BASE44_APP_BASE_URL,
-	}
-}
+  if (isClearAccessTokenRequested()) {
+    clearStoredAccessToken();
+  }
+  const storedToken = isNode
+    ? null
+    : window.localStorage.getItem('base44_access_token') || window.localStorage.getItem('token');
 
+  return {
+    appId: import.meta.env.VITE_SUPABASE_URL || 'recruvate-local',
+    token: storedToken,
+    supabaseUrl: import.meta.env.VITE_SUPABASE_URL || '',
+    supabaseAnonKey: import.meta.env.VITE_SUPABASE_ANON_KEY || '',
+  };
+};
 
 export const appParams = {
-	...getAppParams()
-}
+  ...getAppParams(),
+};

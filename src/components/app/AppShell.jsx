@@ -1,19 +1,21 @@
 import React, { useEffect, useState } from "react";
-import { Link, Navigate, useLocation } from "react-router-dom";
+import { Link, Navigate, useLocation, useParams } from "react-router-dom";
 import { base44 } from "@/api/base44Client";
 import { useAuth } from "@/lib/AuthContext";
 import { AppContext } from "@/lib/appContext";
+import { buildCandidateSlug } from "@/lib/candidateSlug";
 import BrandMark from "@/components/brand/BrandMark";
 import BottomNav from "@/components/app/BottomNav";
 import NotificationBell from "@/components/app/NotificationBell";
 import OpenJobs from "@/pages/OpenJobs";
 import ProcessBar from "@/pages/ProcessBar";
 import Profile from "@/pages/Profile";
+import PageNotFound from "@/lib/PageNotFound";
 
 const TABS = [
-  { path: "/", component: OpenJobs },
-  { path: "/process", component: ProcessBar },
-  { path: "/profile", component: Profile },
+  { key: "jobs", suffix: "", component: OpenJobs },
+  { key: "process", suffix: "/process", component: ProcessBar },
+  { key: "profile", suffix: "/profile", component: Profile },
 ];
 
 export default function AppShell() {
@@ -21,6 +23,7 @@ export default function AppShell() {
   const [profile, setProfile] = useState(null);
   const [loading, setLoading] = useState(true);
   const location = useLocation();
+  const { candidateSlug } = useParams();
 
   const loadProfile = async () => {
     if (!user) {
@@ -43,6 +46,10 @@ export default function AppShell() {
     loadProfile();
   }, [user]);
 
+  if (typeof candidateSlug !== "string" || !candidateSlug.startsWith("profile-")) {
+    return <PageNotFound />;
+  }
+
   if (loading) {
     return (
       <div className="flex h-[100dvh] items-center justify-center bg-background">
@@ -55,8 +62,16 @@ export default function AppShell() {
     return <Navigate to="/onboarding" replace />;
   }
 
+  const canonicalSlug = buildCandidateSlug(user, profile);
+  const basePath = `/${canonicalSlug}`;
+  const currentSubPath = location.pathname.slice(`/${candidateSlug}`.length) || "";
+
+  if (candidateSlug !== canonicalSlug) {
+    return <Navigate to={`${basePath}${currentSubPath}`} replace />;
+  }
+
   return (
-    <AppContext.Provider value={{ profile, setProfile, reloadProfile: loadProfile, user }}>
+    <AppContext.Provider value={{ profile, setProfile, reloadProfile: loadProfile, user, basePath }}>
       <div className="flex h-[100dvh] flex-col bg-background">
         <header
           className="z-30 bg-background/85 backdrop-blur-xl border-b border-white/[0.08] transition-all"
@@ -73,11 +88,15 @@ export default function AppShell() {
         </header>
 
         <main className="relative mx-auto w-full max-w-md flex-1 overflow-hidden">
-          {TABS.map(({ path, component: Page }) => {
-            const active = location.pathname === path;
+          {TABS.map(({ key, suffix, component: Page }) => {
+            const tabPath = `${basePath}${suffix}`;
+            const active =
+              suffix === ""
+                ? location.pathname === basePath || location.pathname === `${basePath}/`
+                : location.pathname === tabPath;
             return (
               <div
-                key={path}
+                key={key}
                 className={active ? "absolute inset-0 overflow-y-auto px-5 pb-32 pt-4" : "hidden"}
               >
                 <Page />
@@ -86,7 +105,7 @@ export default function AppShell() {
           })}
         </main>
 
-        <BottomNav />
+        <BottomNav basePath={basePath} />
       </div>
     </AppContext.Provider>
   );

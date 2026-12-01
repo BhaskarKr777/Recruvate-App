@@ -8,7 +8,7 @@ import ApplicationCard from "@/components/process/ApplicationCard";
 import PullToRefresh from "@/components/app/PullToRefresh";
 
 export default function ProcessBar() {
-  const { user } = useApp();
+  const { user, basePath } = useApp();
   const [applications, setApplications] = useState([]);
   const [loading, setLoading] = useState(true);
   const [now, setNow] = useState(() => Date.now());
@@ -68,7 +68,7 @@ export default function ProcessBar() {
               Apply to a role from Open Jobs and it lands here with its response timer.
             </p>
             <Link
-              to="/"
+              to={basePath || "/"}
               className="mt-4 inline-flex h-11 items-center rounded-xl brand-gradient px-5 text-sm font-bold text-white press"
             >
               Browse open jobs

@@ -1,20 +1,8 @@
-import { createClient } from '@base44/sdk';
 import { appParams } from '@/lib/app-params';
+import { getCandidateBasePath } from '@/lib/candidateSlug';
+import { supabase, isSupabaseConfigured } from '@/lib/supabaseClient';
 
-const { appId, token, functionsVersion, appBaseUrl } = appParams;
-
-// Only initialize real client if appId and appBaseUrl are actually provided
-const hasRemoteConfig = Boolean(appId && appBaseUrl);
-const realClient = hasRemoteConfig
-  ? createClient({
-      appId,
-      token: token || '',
-      functionsVersion,
-      serverUrl: '',
-      appBaseUrl,
-      analytics: { enabled: false },
-    })
-  : null;
+const { appId } = appParams;
 
 // Seed jobs for local offline development / preview
 const INITIAL_JOBS = [
@@ -917,6 +905,17 @@ const mockEntities = {
   Notification: createEntityStore("Notification", []),
 };
 
+// Deterministic full-string hash for collision-free local user IDs
+function hashIdentifier(value) {
+  let h = 0x811c9dc5;
+  const str = String(value || "").trim().toLowerCase();
+  for (let i = 0; i < str.length; i += 1) {
+    h ^= str.charCodeAt(i);
+    h = Math.imul(h, 0x01000193);
+  }
+  return (h >>> 0).toString(36) + "-" + String(100000 + ((h >>> 0) % 900000));
+}
+
 // Mock authentication with role switching
 const mockAuth = {
   async me() {
@@ -930,9 +929,12 @@ const mockAuth = {
   },
 
   async loginViaEmailPassword(email, password, role = "candidate") {
-    const isEmp = role === "employer" || email.includes("hr") || email.includes("employer") || email.includes("recruvate.in");
+    const normalizedEmail = email.trim().toLowerCase();
+    const isEmp = role === "employer" || normalizedEmail.includes("hr") || normalizedEmail.includes("employer") || normalizedEmail.includes("recruvate.in");
+    const uid = "usr-" + hashIdentifier(normalizedEmail);
     const user = {
-      id: "usr-" + btoa(email).replace(/[^a-zA-Z0-9]/g, "").slice(0, 10),
+      id: uid,
+      numeric_id: uid.split("-").pop(),
       email: email.trim(),
       full_name: isEmp ? "Priya Sharma (HR)" : email.split("@")[0].replace(/[._]/g, " ").replace(/\b\w/g, (c) => c.toUpperCase()),
       company_name: isEmp ? "Recruvate Pan India" : "",
@@ -944,8 +946,11 @@ const mockAuth = {
   },
 
   async register({ email, password, role = "candidate", company_name = "" }) {
+    const normalizedEmail = email.trim().toLowerCase();
+    const uid = "usr-" + hashIdentifier(normalizedEmail);
     const user = {
-      id: "usr-" + btoa(email).replace(/[^a-zA-Z0-9]/g, "").slice(0, 10),
+      id: uid,
+      numeric_id: uid.split("-").pop(),
       email: email.trim(),
       full_name: email.split("@")[0].replace(/[._]/g, " ").replace(/\b\w/g, (c) => c.toUpperCase()),
       company_name: company_name || (role === "employer" ? "My Organisation" : ""),
@@ -1018,7 +1023,7 @@ const mockAuth = {
     };
     setStore("current_user", user);
     localStorage.setItem("base44_access_token", "demo-token-" + user.id);
-    window.location.href = returnTo || "/";
+    window.location.href = returnTo && returnTo !== "/" ? returnTo : getCandidateBasePath(user);
   },
 
   logout(redirectUrl) {
@@ -1049,6 +1054,237 @@ const mockAuth = {
   }
 };
 
+const TABLE_MAP = {
+  Job: "jobs",
+  CandidateProfile: "candidate_profiles",
+  EmployerProfile: "employer_profiles",
+  Application: "applications",
+  SavedJob: "saved_jobs",
+  Notification: "notifications",
+};
+
+function mapSupabaseUser(sbUser) {
+  if (!sbUser) return null;
+  const meta = sbUser.user_metadata || {};
+  const email = sbUser.email || "";
+  const isEmp =
+    meta.role === "employer" ||
+    email.toLowerCase().includes("hr") ||
+    email.toLowerCase().includes("employer") ||
+    email.toLowerCase().includes("recruvate.in");
+
+  return {
+    id: sbUser.id,
+    numeric_id: meta.numeric_id || hashIdentifier(sbUser.id || email).split("-").pop(),
+    email,
+    full_name:
+      meta.full_name ||
+      meta.name ||
+      (email ? email.split("@")[0].replace(/[._]/g, " ").replace(/\b\w/g, (c) => c.toUpperCase()) : "User"),
+    company_name: meta.company_name || (isEmp ? "Recruvate Pan India" : ""),
+    role: meta.role || (isEmp ? "employer" : "candidate"),
+  };
+}
+
+function createSupabaseEntityStore(entityName) {
+  const table = TABLE_MAP[entityName] || `${entityName.toLowerCase()}s`;
+
+  return {
+    async filter(criteria = {}, options = {}) {
+      let query = supabase.from(table).select("*");
+      for (const [k, v] of Object.entries(criteria)) {
+        if (v !== undefined && v !== null) {
+          query = query.eq(k, v);
+        }
+      }
+      if (options.sort) {
+        const desc = options.sort.startsWith("-");
+        const key = desc ? options.sort.slice(1) : options.sort;
+        query = query.order(key, { ascending: !desc });
+      } else {
+        query = query.order("created_date", { ascending: false });
+      }
+      if (options.limit) {
+        query = query.limit(options.limit);
+      }
+
+      const { data, error } = await query;
+      if (error) throw new Error(error.message);
+      const rows = data || [];
+      return entityName === "Job" ? { items: rows } : rows;
+    },
+
+    async create(data) {
+      const { data: userData } = await supabase.auth.getUser().catch(() => ({ data: { user: null } }));
+      const uid = userData?.user?.id || null;
+      const payload = {
+        id: data?.id || `${entityName.toLowerCase()}-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`,
+        created_date: new Date().toISOString(),
+        ...(uid ? { created_by_id: uid } : {}),
+        ...data,
+      };
+      const { data: created, error } = await supabase.from(table).insert([payload]).select().single();
+      if (error) throw new Error(error.message);
+      return created;
+    },
+
+    async update(id, patch) {
+      const { data: updated, error } = await supabase
+        .from(table)
+        .update({ ...patch, updated_date: new Date().toISOString() })
+        .eq("id", id)
+        .select()
+        .single();
+      if (error) throw new Error(error.message);
+      return updated;
+    },
+
+    async delete(id) {
+      const { error } = await supabase.from(table).delete().eq("id", id);
+      if (error) throw new Error(error.message);
+      return true;
+    },
+
+    async bulkUpdate(patches = []) {
+      for (const patch of patches) {
+        if (patch.id) {
+          const { id, ...rest } = patch;
+          await this.update(id, rest);
+        }
+      }
+      return true;
+    },
+  };
+}
+
+const supabaseAuth = {
+  async me() {
+    const { data, error } = await supabase.auth.getUser();
+    if (error || !data?.user) {
+      const err = new Error("Unauthenticated");
+      err.status = 401;
+      throw err;
+    }
+    return mapSupabaseUser(data.user);
+  },
+
+  async loginViaEmailPassword(email, password, role = "candidate") {
+    const { data, error } = await supabase.auth.signInWithPassword({
+      email: email.trim(),
+      password,
+    });
+    if (error) throw new Error(error.message);
+    const mapped = mapSupabaseUser(data.user);
+    return { access_token: data.session?.access_token || "", user: mapped };
+  },
+
+  async register({ email, password, role = "candidate", company_name = "" }) {
+    const cleanEmail = email.trim();
+    const numericId = hashIdentifier(cleanEmail).split("-").pop();
+    const defaultName = cleanEmail
+      .split("@")[0]
+      .replace(/[._]/g, " ")
+      .replace(/\b\w/g, (c) => c.toUpperCase());
+
+    const { data, error } = await supabase.auth.signUp({
+      email: cleanEmail,
+      password,
+      options: {
+        data: {
+          role: role || "candidate",
+          company_name: company_name || (role === "employer" ? "My Organisation" : ""),
+          full_name: defaultName,
+          numeric_id: numericId,
+        },
+      },
+    });
+    if (error) throw new Error(error.message);
+    const mapped = mapSupabaseUser(data.user);
+    return { access_token: data.session?.access_token || "", user: mapped };
+  },
+
+  async loginAsDemoEmployer() {
+    return mockAuth.loginAsDemoEmployer();
+  },
+
+  async loginAsDemoCandidate() {
+    return mockAuth.loginAsDemoCandidate();
+  },
+
+  async switchRole(targetRole) {
+    const { data, error } = await supabase.auth.updateUser({
+      data: { role: targetRole },
+    });
+    if (error) throw new Error(error.message);
+    return mapSupabaseUser(data.user);
+  },
+
+  async resendOtp(email) {
+    const { error } = await supabase.auth.signInWithOtp({ email: email.trim() });
+    if (error) throw new Error(error.message);
+    return { success: true };
+  },
+
+  async verifyOtp({ email, otpCode }) {
+    let res = await supabase.auth.verifyOtp({
+      email: email.trim(),
+      token: otpCode.trim(),
+      type: "email",
+    });
+    if (res.error) {
+      res = await supabase.auth.verifyOtp({
+        email: email.trim(),
+        token: otpCode.trim(),
+        type: "signup",
+      });
+    }
+    if (res.error) throw new Error(res.error.message);
+    const mapped = mapSupabaseUser(res.data?.user);
+    return { access_token: res.data?.session?.access_token || "", user: mapped };
+  },
+
+  async loginWithProvider(provider, returnTo) {
+    const target = returnTo && returnTo !== "/" ? returnTo : "/";
+    const { error } = await supabase.auth.signInWithOAuth({
+      provider,
+      options: {
+        redirectTo: `${window.location.origin}${target}`,
+      },
+    });
+    if (error) throw new Error(error.message);
+  },
+
+  async logout(redirectUrl) {
+    await supabase.auth.signOut().catch(() => {});
+    localStorage.removeItem("recruvate_current_user");
+    localStorage.removeItem("base44_access_token");
+    localStorage.removeItem("token");
+    window.location.href = redirectUrl || "/landing";
+  },
+
+  redirectToLogin(redirectUrl) {
+    window.location.href = "/login" + (redirectUrl ? `?return_to=${encodeURIComponent(redirectUrl)}` : "");
+  },
+
+  setToken(token) {
+    if (token) localStorage.setItem("base44_access_token", token);
+  },
+
+  async resetPasswordRequest(email) {
+    const { error } = await supabase.auth.resetPasswordForEmail(email.trim(), {
+      redirectTo: `${window.location.origin}/reset-password`,
+    });
+    if (error) throw new Error(error.message);
+    return { success: true };
+  },
+
+  async resetPassword({ newPassword }) {
+    const { error } = await supabase.auth.updateUser({ password: newPassword });
+    if (error) throw new Error(error.message);
+    return { success: true };
+  },
+};
+
 const mockIntegrations = {
   Core: {
     async UploadPrivateFile({ file }) {
@@ -1056,10 +1292,52 @@ const mockIntegrations = {
         const url = URL.createObjectURL(file);
         return { file_uri: url, file_name: file.name };
       } catch {
-        return { file_uri: "https://media.base44.com/mock-file.pdf", file_name: file?.name || "document.pdf" };
+        return { file_uri: "/resumes/sample-cv.pdf", file_name: file?.name || "document.pdf" };
       }
     }
   }
+};
+
+const supabaseIntegrations = {
+  Core: {
+    async UploadPrivateFile({ file, bucket: explicitBucket }) {
+      if (!file) throw new Error("No file selected");
+      const isVideo =
+        file.type?.startsWith("video/") || /\.(mp4|webm|mov|m4v)$/i.test(file.name || "");
+      const bucket = explicitBucket || (isVideo ? "videos" : "resumes");
+
+      const { data: userData } = await supabase.auth.getUser().catch(() => ({ data: { user: null } }));
+      const uid = userData?.user?.id || "public";
+      const safeName = (file.name || (isVideo ? "video.webm" : "resume.pdf")).replace(/[^a-zA-Z0-9._-]/g, "_");
+      const filePath = `${uid}/${Date.now()}-${safeName}`;
+
+      const { error: uploadError } = await supabase.storage
+        .from(bucket)
+        .upload(filePath, file, {
+          cacheControl: "3600",
+          upsert: false,
+          contentType: file.type || (isVideo ? "video/webm" : "application/pdf"),
+        });
+
+      if (uploadError) throw new Error(uploadError.message);
+
+      if (bucket === "videos") {
+        const { data } = supabase.storage.from(bucket).getPublicUrl(filePath);
+        return { file_uri: data.publicUrl, file_name: file.name, storage_path: filePath };
+      }
+
+      // Resumes stay in a private bucket and resolve via time-limited signed URLs (7 days)
+      const { data: signedData, error: signError } = await supabase.storage
+        .from(bucket)
+        .createSignedUrl(filePath, 60 * 60 * 24 * 7);
+
+      if (signError || !signedData?.signedUrl) {
+        throw new Error(signError?.message || "Failed to generate signed URL for CV");
+      }
+
+      return { file_uri: signedData.signedUrl, file_name: file.name, storage_path: filePath };
+    },
+  },
 };
 
 const mockApp = {
@@ -1074,30 +1352,20 @@ const mockApp = {
   }
 };
 
-// Client proxy: uses real Base44 SDK when configured & online, with seamless local fallback
+const supabaseEntitiesCache = {};
+
+// Unified Backend Client: uses Supabase when configured, with seamless local demo fallback
 export const base44 = {
   app: {
     async getPublicSettings() {
-      if (realClient) {
-        try {
-          return await realClient.app.getPublicSettings();
-        } catch {}
-      }
       return mockApp.getPublicSettings();
     }
   },
 
   auth: new Proxy(mockAuth, {
     get(target, prop) {
-      if (realClient && typeof realClient.auth?.[prop] === "function") {
-        return async (...args) => {
-          try {
-            return await realClient.auth[prop](...args);
-          } catch (err) {
-            if (target[prop]) return target[prop](...args);
-            throw err;
-          }
-        };
+      if (isSupabaseConfigured && typeof supabaseAuth[prop] === "function") {
+        return supabaseAuth[prop];
       }
       return target[prop];
     }
@@ -1105,6 +1373,12 @@ export const base44 = {
 
   entities: new Proxy(mockEntities, {
     get(target, entityName) {
+      if (isSupabaseConfigured) {
+        if (!supabaseEntitiesCache[entityName]) {
+          supabaseEntitiesCache[entityName] = createSupabaseEntityStore(entityName);
+        }
+        return supabaseEntitiesCache[entityName];
+      }
       if (!target[entityName]) {
         target[entityName] = createEntityStore(entityName, []);
       }
@@ -1112,7 +1386,7 @@ export const base44 = {
     }
   }),
 
-  integrations: mockIntegrations,
+  integrations: isSupabaseConfigured ? supabaseIntegrations : mockIntegrations,
 
   resetDemoData() {
     setStore("Application", INITIAL_APPLICATIONS);

@@ -2,17 +2,17 @@ import React from "react";
 import { NavLink } from "react-router-dom";
 import { BarChart3, Briefcase, User } from "lucide-react";
 
-const TABS = [
-  { to: "/", label: "Open Jobs", icon: Briefcase, end: true },
-  { to: "/process", label: "Process Bar", icon: BarChart3 },
-  { to: "/profile", label: "Profile", icon: User },
-];
+export default function BottomNav({ basePath = "" }) {
+  const tabs = [
+    { to: basePath || "/", label: "Open Jobs", icon: Briefcase, end: true },
+    { to: `${basePath}/process`, label: "Process Bar", icon: BarChart3 },
+    { to: `${basePath}/profile`, label: "Profile", icon: User },
+  ];
 
-export default function BottomNav() {
   return (
     <nav className="fixed inset-x-0 bottom-0 z-40 border-t border-white/[0.08] bg-card/95 shadow-[0_-10px_30px_-20px_rgba(0,0,0,0.5)] backdrop-blur-xl">
       <div className="safe-bottom mx-auto flex max-w-md items-stretch justify-around px-3 pt-1.5">
-        {TABS.map(({ to, label, icon: Icon, end }) => (
+        {tabs.map(({ to, label, icon: Icon, end }) => (
           <NavLink
             key={to}
             to={to}

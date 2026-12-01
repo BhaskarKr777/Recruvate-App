@@ -11,8 +11,15 @@ import {
   Zap
 } from "lucide-react";
 import BrandMark from "@/components/brand/BrandMark";
+import { useAuth } from "@/lib/AuthContext";
+import { getCandidateBasePath } from "@/lib/candidateSlug";
 
 export default function Landing() {
+  const { isAuthenticated, user } = useAuth();
+  const candidateTarget =
+    isAuthenticated && user && user.role !== "employer"
+      ? getCandidateBasePath(user)
+      : "/login";
   return (
     <div className="relative flex min-h-screen flex-col bg-background text-foreground pb-12 selection:bg-primary/20 overflow-hidden">
       {/* Soft Ambient Radial Background Glow (App Aura) */}
@@ -62,7 +69,7 @@ export default function Landing() {
 
           {/* Job Seeker Card */}
           <Link
-            to="/login"
+            to={candidateTarget}
             className="group block rounded-2xl bg-card/85 hover:bg-card p-4 transition-all duration-200 shadow-[0_4px_24px_-4px_rgba(0,0,0,0.35)] active:scale-[0.98] select-none"
           >
             <div className="flex items-center justify-between">

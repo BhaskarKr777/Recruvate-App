@@ -1159,7 +1159,7 @@ export default function RecruiterWebDashboard() {
             </Link>
 
             <Link
-              to="/employer/dashboard"
+              to="/employer-web/dashboard"
               className="flex items-center gap-1.5 rounded-lg border border-border/40 bg-muted/40 hover:bg-muted/70 px-3 py-1.5 text-xs font-semibold text-foreground transition-all cursor-pointer"
             >
               <ArrowLeft className="h-3.5 w-3.5 text-primary" />
@@ -3002,37 +3002,52 @@ export default function RecruiterWebDashboard() {
               )}
             </div>
 
-            {/* Footer with Candidate Actions */}
+            {/* Footer with Candidate Actions Matching Screenshot media_1796073097271_797725d0.png */}
             {previewType === "video" ? (
-              <div className="flex items-center justify-between gap-3 px-1 pt-2 pb-0.5 select-none shrink-0">
-                {/* Decline Button */}
-                <button
-                  type="button"
-                  onClick={() => handleSwipeDecision("decline")}
-                  className="flex-1 max-w-[135px] flex items-center justify-center gap-2 rounded-2xl bg-white/[0.08] hover:bg-white/[0.14] text-foreground/90 hover:text-white py-2.5 px-4 text-xs font-bold transition-all press border-0 outline-none shadow-sm cursor-pointer"
-                  title="Decline Candidate (← Left Arrow key)"
-                >
-                  <ArrowLeft className="h-3.5 w-3.5 stroke-[2.5]" />
-                  <span>Decline</span>
-                </button>
+              <div className="space-y-2 px-1 pt-2 pb-0.5 select-none shrink-0">
+                {/* Decision Buttons Matching Screenshot */}
+                <div className="flex gap-2">
+                  <button
+                    type="button"
+                    onClick={() => handleSwipeDecision("shortlist")}
+                    className="flex-1 rounded-2xl brand-gradient hover:opacity-95 text-white py-3 px-4 text-xs font-bold transition-all press shadow-md flex items-center justify-center gap-1.5 cursor-pointer"
+                    title="Shortlist Candidate (Right Arrow key →)"
+                  >
+                    <Check className="h-4 w-4 stroke-[2.5]" />
+                    <span>Shortlist Candidate</span>
+                  </button>
 
-                {/* Queue Progress Counter */}
-                <span className="text-xs font-semibold text-foreground/45 shrink-0 tabular-nums">
-                  {videoApps.findIndex((a) => a.id === previewApp.id) >= 0
-                    ? `${videoApps.findIndex((a) => a.id === previewApp.id) + 1} of ${videoApps.length}`
-                    : "1 of 25"}
-                </span>
+                  <button
+                    type="button"
+                    onClick={() => handleSwipeDecision("decline")}
+                    className="flex-1 rounded-2xl bg-white/[0.08] hover:bg-white/[0.14] text-foreground hover:text-white py-3 px-4 text-xs font-bold transition-all press shadow-sm flex items-center justify-center gap-1.5 cursor-pointer"
+                    title="Decline Candidate (← Left Arrow key)"
+                  >
+                    <X className="h-4 w-4" />
+                    <span>Decline</span>
+                  </button>
+                </div>
 
-                {/* Shortlist Button */}
-                <button
-                  type="button"
-                  onClick={() => handleSwipeDecision("shortlist")}
-                  className="flex-1 max-w-[135px] flex items-center justify-center gap-2 rounded-2xl bg-emerald-500/20 hover:bg-emerald-500/30 text-emerald-400 py-2.5 px-4 text-xs font-bold transition-all press border-0 outline-none shadow-sm cursor-pointer"
-                  title="Shortlist Candidate (Right Arrow key →)"
-                >
-                  <span>Shortlist</span>
-                  <ArrowRight className="h-3.5 w-3.5 stroke-[2.5]" />
-                </button>
+                {/* Swipe Navigation Cue Matching Screenshot */}
+                <div className="flex items-center justify-between text-[11px] font-bold text-foreground/50 px-1 pt-0.5">
+                  <span
+                    onClick={() => handleSwipeDecision("decline")}
+                    className="flex items-center gap-1 hover:text-rose-400 transition cursor-pointer"
+                  >
+                    👈 Swipe Left (Decline)
+                  </span>
+                  {videoApps.findIndex((a) => a.id === previewApp.id) >= 0 && (
+                    <span className="text-foreground/40 font-medium">
+                      {videoApps.findIndex((a) => a.id === previewApp.id) + 1} of {videoApps.length}
+                    </span>
+                  )}
+                  <span
+                    onClick={() => handleSwipeDecision("shortlist")}
+                    className="flex items-center gap-1 hover:text-emerald-400 transition cursor-pointer"
+                  >
+                    Swipe Right (Shortlist) 👉
+                  </span>
+                </div>
               </div>
             ) : (
               <div className="flex flex-wrap items-center justify-between gap-2 text-xs shrink-0 px-4 py-2.5 bg-card">

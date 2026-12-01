@@ -4,6 +4,7 @@ import { InputOTP, InputOTPGroup, InputOTPSlot } from "@/components/ui/input-otp
 import { ArrowLeft, Loader2, ShieldCheck } from "lucide-react";
 import AuthFrame from "@/components/auth/AuthFrame";
 import { safeReturnTo } from "@/lib/authReturnTo";
+import { getCandidateBasePath } from "@/lib/candidateSlug";
 
 export default function OtpStep({ email, onBack }) {
   const [code, setCode] = useState("");
@@ -27,7 +28,8 @@ export default function OtpStep({ email, onBack }) {
       if (result?.access_token) {
         base44.auth.setToken(result.access_token);
       }
-      window.location.href = safeReturnTo();
+      const returnTarget = safeReturnTo();
+      window.location.href = returnTarget === "/" ? getCandidateBasePath(result?.user) : returnTarget;
     } catch (err) {
       setError(err.message || "That code didn't work. Please try again.");
       setCode("");

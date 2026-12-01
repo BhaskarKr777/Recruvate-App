@@ -1,6 +1,7 @@
 import React, { createContext, useState, useContext, useEffect } from 'react';
 import { base44 } from '@/api/base44Client';
 import { appParams } from '@/lib/app-params';
+import { supabase, isSupabaseConfigured } from '@/lib/supabaseClient';
 
 const AuthContext = createContext();
 
@@ -15,6 +16,25 @@ export const AuthProvider = ({ children }) => {
 
   useEffect(() => {
     checkAppState();
+    if (!isSupabaseConfigured || !supabase) return undefined;
+
+    const { data: { subscription } } = supabase.auth.onAuthStateChange(async (_event, session) => {
+      if (session?.user) {
+        try {
+          const currentUser = await base44.auth.me();
+          setUser(currentUser);
+          setIsAuthenticated(true);
+          setAuthError(null);
+        } catch {}
+      } else {
+        setUser(null);
+        setIsAuthenticated(false);
+      }
+      setIsLoadingAuth(false);
+      setAuthChecked(true);
+    });
+
+    return () => subscription?.unsubscribe();
   }, []);
 
   const checkAppState = async () => {
@@ -27,7 +47,7 @@ export const AuthProvider = ({ children }) => {
         setAppPublicSettings(publicSettings);
         
         // If we got the app public settings successfully, check if user is authenticated
-        if (appParams.token) {
+        if (isSupabaseConfigured || appParams.token) {
           await checkUserAuth();
         } else {
           setIsLoadingAuth(false);
