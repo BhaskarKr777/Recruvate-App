@@ -1,12 +1,18 @@
 import React, { useCallback, useEffect, useState } from "react";
-import { Link, Outlet, useNavigate } from "react-router-dom";
+import { Link, Outlet, useLocation, useNavigate } from "react-router-dom";
 import { base44 } from "@/api/base44Client";
 import { useAuth } from "@/lib/AuthContext";
 import { getCandidateBasePath } from "@/lib/candidateSlug";
+import {
+  pickBestCandidateProfile,
+  isProfileComplete,
+  isDetailsStepComplete,
+} from "@/lib/candidateProfile";
 
 export default function Onboarding() {
   const { user, logout } = useAuth();
   const navigate = useNavigate();
+  const location = useLocation();
   const [profile, setProfile] = useState(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
@@ -19,8 +25,11 @@ export default function Onboarding() {
     setError("");
     try {
       const records = await base44.entities.CandidateProfile.filter({ created_by_id: userId });
-      const existing = records?.[0];
-      if (existing?.onboarding_complete) {
+      const existing = pickBestCandidateProfile(records);
+      if (isProfileComplete(existing)) {
+        if (!existing.onboarding_complete) {
+          await base44.entities.CandidateProfile.update(existing.id, { onboarding_complete: true }).catch(() => {});
+        }
         navigate(getCandidateBasePath(user, existing), { replace: true });
         return;
       }
@@ -33,6 +42,15 @@ export default function Onboarding() {
           full_name: user.full_name || "",
         }));
       setProfile(record);
+
+      // If details + CV are already saved and user landed at /onboarding or /onboarding/details, jump cleanly to video step if unfinished
+      if (
+        (location.pathname === "/onboarding" || location.pathname === "/onboarding/") &&
+        isDetailsStepComplete(record) &&
+        !record.intro_video_uri
+      ) {
+        navigate("/onboarding/video", { replace: true });
+      }
     } catch (err) {
       console.warn("Error loading onboarding profile:", err);
       setError(err?.message || "Unable to load your profile. Please try again.");

@@ -4,6 +4,7 @@ import { base44 } from "@/api/base44Client";
 import { useAuth } from "@/lib/AuthContext";
 import { AppContext } from "@/lib/appContext";
 import { buildCandidateSlug } from "@/lib/candidateSlug";
+import { pickBestCandidateProfile, isProfileComplete } from "@/lib/candidateProfile";
 import BrandMark from "@/components/brand/BrandMark";
 import BottomNav from "@/components/app/BottomNav";
 import NotificationBell from "@/components/app/NotificationBell";
@@ -32,8 +33,16 @@ export default function AppShell() {
     }
     try {
       const records = await base44.entities.CandidateProfile.filter({ created_by_id: user.id });
-      setProfile(records?.[0] || null);
-      return records?.[0] || null;
+      const best = pickBestCandidateProfile(records);
+      if (best && !best.onboarding_complete && isProfileComplete(best)) {
+        try {
+          const synced = await base44.entities.CandidateProfile.update(best.id, { onboarding_complete: true });
+          setProfile(synced);
+          return synced;
+        } catch {}
+      }
+      setProfile(best);
+      return best;
     } catch (err) {
       console.warn("Error loading profile:", err);
       return null;
@@ -58,7 +67,7 @@ export default function AppShell() {
     );
   }
 
-  if (!profile?.onboarding_complete) {
+  if (!isProfileComplete(profile)) {
     return <Navigate to="/onboarding" replace />;
   }
 

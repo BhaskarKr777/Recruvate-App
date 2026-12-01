@@ -1115,3 +1115,10 @@ Then open your browser to: **http://127.0.0.1:5173/**
   - Updated `OpenJobs.jsx` (`apply` & `updateResume`) and `Profile.jsx` (`updateResume`) to store and sync `resume_url`, `cv_url`, `resume_name`, `candidate_email`, `candidate_phone`, `department`, and `preferred_location`.
   - Updated `EmployerDashboard.jsx`, `EmployerWebDashboard.jsx`, and `RecruiterWebDashboard.jsx` to remove hardcoded demo CV whitelist/placeholder overrides and render the candidate's real uploaded CV link & inline PDF preview.
   - Re-verified `npm run typecheck` and `npm run build` (0 errors, 1,820 modules transformed).
+
+
+* **Returning Candidate Profile Selection & Direct Dashboard Redirect (December 2, 2026):**
+  - Created `src/lib/candidateProfile.js` (`pickBestCandidateProfile`, `isProfileComplete`, `isDetailsStepComplete`).
+  - Updated `src/components/app/AppShell.jsx` and `src/pages/Onboarding.jsx` to select the most complete `CandidateProfile` row (by `onboarding_complete`, `intro_video_uri`, and `resume_file_uri`) rather than blindly reading `records?.[0]` sorted newest-first — preventing duplicate/partial rows from trapping returning candidates back in `/onboarding/details`.
+  - Auto-syncs `onboarding_complete: true` when all required onboarding fields (`full_name`, `department`, `location`, `resume_file_uri`, `intro_video_uri`) are already present, and resumes unfinished users cleanly at `/onboarding/video` if details + CV are already saved.
+  - Re-verified `npm run typecheck` and `npm run build` (0 errors, 1,821 modules transformed).
