@@ -139,7 +139,16 @@ export default function OpenJobs() {
     setIsRecording(true);
 
     try {
-      const recorder = new MediaRecorder(streamRef.current);
+      const mimeType = MediaRecorder.isTypeSupported("video/mp4")
+        ? "video/mp4"
+        : MediaRecorder.isTypeSupported("video/webm;codecs=vp9")
+        ? "video/webm;codecs=vp9"
+        : "video/webm";
+      const recorder = new MediaRecorder(streamRef.current, {
+        mimeType,
+        videoBitsPerSecond: 1_200_000,
+        audioBitsPerSecond: 96_000,
+      });
       mediaRecorderRef.current = recorder;
 
       recorder.ondataavailable = (e) => {
@@ -698,7 +707,7 @@ export default function OpenJobs() {
                       Upload your 40–90s candidate intro video
                     </p>
                     <p className="text-[11px] text-muted-foreground">
-                      Supported formats: MP4, WebM (up to 50MB)
+                      MP4, WebM, MOV · Files &gt;35MB are automatically compressed under 50MB
                     </p>
                     <input
                       type="file"
@@ -706,14 +715,21 @@ export default function OpenJobs() {
                       onChange={async (e) => {
                         const file = e.target.files?.[0];
                         if (file) {
+                          const needsCompress = file.size > 35 * 1024 * 1024;
+                          if (needsCompress) {
+                            showToast(`Compressing ${Math.round(file.size / (1024 * 1024))}MB video…`);
+                          }
                           try {
-                            const { file_uri } = await base44.integrations.Core.UploadPrivateFile({ file });
+                            const { file_uri } = await base44.integrations.Core.UploadPrivateFile({
+                              file,
+                              durationSeconds: 60,
+                            });
                             setTempPitchUri(file_uri);
-                          } catch {
-                            setTempPitchUri(URL.createObjectURL(file));
+                            showToast(`✓ Uploaded ${file.name}`);
+                          } catch (err) {
+                            showToast(err?.message || "Video upload failed — please try a shorter clip");
                           }
                           setPitchDuration(60);
-                          showToast(`✓ Uploaded ${file.name}`);
                         }
                       }}
                       className="block w-full text-xs text-muted-foreground file:mr-3 file:rounded-xl file:border-0 file:bg-primary file:px-3 file:py-1.5 file:text-xs file:font-bold file:text-white cursor-pointer pt-2"

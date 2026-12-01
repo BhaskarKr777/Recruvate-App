@@ -2,6 +2,7 @@ import React, { useEffect, useRef, useState } from "react";
 import { base44 } from "@/api/base44Client";
 import { Loader2, Upload, Video, Square } from "lucide-react";
 import { qualityOf } from "@/lib/match";
+import { compressVideoIfNeeded, AUTO_COMPRESS_THRESHOLD_BYTES } from "@/lib/videoCompress";
 
 const MAX_SECONDS = 90;
 const MIN_SECONDS = 40;
@@ -28,6 +29,8 @@ const readDuration = (file) =>
 export default function VideoRecorder({ onChange }) {
   const [mode, setMode] = useState("idle");
   const [elapsed, setElapsed] = useState(0);
+  const [compressProgress, setCompressProgress] = useState(0);
+  const [originalSizeMB, setOriginalSizeMB] = useState(0);
   const [error, setError] = useState("");
   const videoRef = useRef(null);
   const streamRef = useRef(null);
@@ -46,10 +49,23 @@ export default function VideoRecorder({ onChange }) {
   useEffect(() => stopStream, []);
 
   const upload = async (file, seconds) => {
-    setMode("uploading");
     setError("");
+    let fileToUpload = file;
     try {
-      const { file_uri } = await base44.integrations.Core.UploadPrivateFile({ file });
+      if (file.size > AUTO_COMPRESS_THRESHOLD_BYTES) {
+        setOriginalSizeMB(Math.round(file.size / (1024 * 1024)));
+        setCompressProgress(0);
+        setMode("compressing");
+        fileToUpload = await compressVideoIfNeeded(file, {
+          durationSeconds: seconds,
+          onProgress: (pct) => setCompressProgress(pct),
+        });
+      }
+      setMode("uploading");
+      const { file_uri } = await base44.integrations.Core.UploadPrivateFile({
+        file: fileToUpload,
+        durationSeconds: seconds,
+      });
       onChange({
         uri: file_uri,
         duration: Math.round(seconds),
@@ -72,8 +88,11 @@ export default function VideoRecorder({ onChange }) {
       );
       return;
     }
-    const blob = new Blob(chunksRef.current, { type: "video/webm" });
-    const file = new File([blob], `intro-${Date.now()}.webm`, { type: mimeType || "video/webm" });
+    const isMp4 = mimeType?.includes("mp4");
+    const ext = isMp4 ? "mp4" : "webm";
+    const type = mimeType || (isMp4 ? "video/mp4" : "video/webm");
+    const blob = new Blob(chunksRef.current, { type });
+    const file = new File([blob], `intro-${Date.now()}.${ext}`, { type });
     await upload(file, seconds);
   };
 
@@ -95,10 +114,16 @@ export default function VideoRecorder({ onChange }) {
         videoRef.current.srcObject = stream;
         videoRef.current.play().catch(() => {});
       }
-      const mimeType = MediaRecorder.isTypeSupported("video/webm;codecs=vp9")
+      const mimeType = MediaRecorder.isTypeSupported("video/mp4")
+        ? "video/mp4"
+        : MediaRecorder.isTypeSupported("video/webm;codecs=vp9")
         ? "video/webm;codecs=vp9"
         : "video/webm";
-      const recorder = new MediaRecorder(stream, { mimeType });
+      const recorder = new MediaRecorder(stream, {
+        mimeType,
+        videoBitsPerSecond: 1_200_000,
+        audioBitsPerSecond: 96_000,
+      });
       chunksRef.current = [];
       recorder.ondataavailable = (event) => {
         if (event.data.size > 0) chunksRef.current.push(event.data);
@@ -207,6 +232,24 @@ export default function VideoRecorder({ onChange }) {
           </>
         )}
 
+        {mode === "compressing" && (
+          <div className="absolute inset-0 flex flex-col items-center justify-center gap-3 bg-black/80 px-6 text-center">
+            <Loader2 className="h-7 w-7 animate-spin text-primary" />
+            <div className="space-y-1 w-full max-w-[240px]">
+              <p className="text-sm font-semibold text-white">
+                Compressing video ({originalSizeMB} MB → &lt;35 MB)…
+              </p>
+              <p className="text-xs text-white/60">{compressProgress}% complete</p>
+              <div className="h-2 w-full rounded-full bg-white/15 overflow-hidden mt-2">
+                <div
+                  className="h-full bg-primary transition-all duration-200"
+                  style={{ width: `${compressProgress}%` }}
+                />
+              </div>
+            </div>
+          </div>
+        )}
+
         {mode === "uploading" && (
           <div className="absolute inset-0 flex flex-col items-center justify-center gap-3 bg-black/70">
             <Loader2 className="h-7 w-7 animate-spin text-primary" />
@@ -235,7 +278,7 @@ export default function VideoRecorder({ onChange }) {
             <button
               type="button"
               onClick={startRecording}
-              disabled={mode === "uploading"}
+              disabled={mode === "uploading" || mode === "compressing"}
               className="flex h-14 flex-1 items-center justify-center gap-2 rounded-2xl brand-gradient text-sm font-bold text-white shadow-[0_14px_30px_-14px_rgba(238,92,43,0.9)] press disabled:opacity-40"
             >
               <Video className="h-4 w-4" /> Record video
@@ -243,7 +286,7 @@ export default function VideoRecorder({ onChange }) {
             <button
               type="button"
               onClick={() => fileRef.current?.click()}
-              disabled={mode === "uploading"}
+              disabled={mode === "uploading" || mode === "compressing"}
               className="flex h-14 flex-1 items-center justify-center gap-2 rounded-2xl border border-border bg-card text-sm font-bold text-foreground press disabled:opacity-40"
             >
               <Upload className="h-4 w-4" /> Upload video

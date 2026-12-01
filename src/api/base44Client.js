@@ -1,6 +1,7 @@
 import { appParams } from '@/lib/app-params';
 import { getCandidateBasePath } from '@/lib/candidateSlug';
 import { supabase, isSupabaseConfigured } from '@/lib/supabaseClient';
+import { compressVideoIfNeeded, AUTO_COMPRESS_THRESHOLD_BYTES } from '@/lib/videoCompress';
 
 const { appId } = appParams;
 
@@ -1358,30 +1359,43 @@ const mockIntegrations = {
 
 const supabaseIntegrations = {
   Core: {
-    async UploadPrivateFile({ file, bucket: explicitBucket }) {
+    async UploadPrivateFile({ file, bucket: explicitBucket, durationSeconds, onProgress }) {
       if (!file) throw new Error("No file selected");
       const isVideo =
         file.type?.startsWith("video/") || /\.(mp4|webm|mov|m4v)$/i.test(file.name || "");
       const bucket = explicitBucket || (isVideo ? "videos" : "resumes");
 
-      const { data: userData } = await supabase.auth.getUser().catch(() => ({ data: { user: null } }));
-      const uid = userData?.user?.id || "public";
-      const safeName = (file.name || (isVideo ? "video.webm" : "resume.pdf")).replace(/[^a-zA-Z0-9._-]/g, "_");
+      let uploadFile = file;
+      if (isVideo && uploadFile.size > AUTO_COMPRESS_THRESHOLD_BYTES) {
+        uploadFile = await compressVideoIfNeeded(uploadFile, {
+          durationSeconds,
+          onProgress,
+        });
+      }
+
+      const { data: sessionData } = await supabase.auth.getSession().catch(() => ({ data: { session: null } }));
+      let uid = sessionData?.session?.user?.id || null;
+      if (!uid) {
+        const { data: userData } = await supabase.auth.getUser().catch(() => ({ data: { user: null } }));
+        uid = userData?.user?.id || "public";
+      }
+
+      const safeName = (uploadFile.name || (isVideo ? "video.mp4" : "resume.pdf")).replace(/[^a-zA-Z0-9._-]/g, "_");
       const filePath = `${uid}/${Date.now()}-${safeName}`;
 
       const { error: uploadError } = await supabase.storage
         .from(bucket)
-        .upload(filePath, file, {
+        .upload(filePath, uploadFile, {
           cacheControl: "3600",
           upsert: false,
-          contentType: file.type || (isVideo ? "video/webm" : "application/pdf"),
+          contentType: uploadFile.type || (isVideo ? "video/mp4" : "application/pdf"),
         });
 
       if (uploadError) throw new Error(uploadError.message);
 
       if (bucket === "videos") {
         const { data } = supabase.storage.from(bucket).getPublicUrl(filePath);
-        return { file_uri: data.publicUrl, file_name: file.name, storage_path: filePath };
+        return { file_uri: data.publicUrl, file_name: uploadFile.name, storage_path: filePath };
       }
 
       // Resumes stay in a private bucket and resolve via time-limited signed URLs (7 days)
@@ -1393,7 +1407,7 @@ const supabaseIntegrations = {
         throw new Error(signError?.message || "Failed to generate signed URL for CV");
       }
 
-      return { file_uri: signedData.signedUrl, file_name: file.name, storage_path: filePath };
+      return { file_uri: signedData.signedUrl, file_name: uploadFile.name, storage_path: filePath };
     },
   },
 };

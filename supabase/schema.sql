@@ -140,7 +140,18 @@ create index if not exists idx_applications_job on public.applications (job_id);
 create index if not exists idx_saved_jobs_owner on public.saved_jobs (created_by_id);
 create index if not exists idx_notifications_owner on public.notifications (created_by_id);
 
--- 2. ROW LEVEL SECURITY (RLS) ------------------------------------------------
+-- 2. ROW LEVEL SECURITY (RLS) & API GRANTS -----------------------------------
+
+grant usage on schema public to anon, authenticated;
+grant select on public.jobs to anon;
+grant select, insert, update, delete on
+  public.jobs,
+  public.candidate_profiles,
+  public.employer_profiles,
+  public.applications,
+  public.saved_jobs,
+  public.notifications
+to authenticated;
 
 alter table public.jobs enable row level security;
 alter table public.candidate_profiles enable row level security;
@@ -157,6 +168,8 @@ stable
 as $$
   select coalesce((auth.jwt() -> 'user_metadata' ->> 'role') = 'employer', false);
 $$;
+
+grant execute on function public.is_employer() to anon, authenticated;
 
 -- Jobs: everyone can read active jobs; authenticated employers can create/update
 drop policy if exists "Anyone can read jobs" on public.jobs;

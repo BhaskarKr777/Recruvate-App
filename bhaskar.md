@@ -1081,3 +1081,17 @@ Then open your browser to: **http://127.0.0.1:5173/**
   - Created `supabase/schema.sql` defining the 6 Postgres tables (`jobs`, `candidate_profiles`, `employer_profiles`, `applications`, `saved_jobs`, `notifications`), indexes, RLS policies, and `resumes` / `videos` storage buckets.
   - Created `vercel.json`, `.env.example`, and `DEPLOY.md` for deployment to Vercel or Cloudflare Pages.
   - Verified `npm run typecheck` and `npm run build` (0 errors, 1,808 modules transformed in 2.38s).
+
+
+---
+
+### 57. Browser Auto-Compression for Large Video Uploads & Bitrate-Capped Recording (December 1, 2026)
+
+* **Goal:** Ensure large video files (e.g., 80 MB phone videos) automatically compress under Supabase's 50 MB Free-tier upload limit before reaching storage.
+* **Implementation:**
+  - Installed `@ffmpeg/ffmpeg` and `@ffmpeg/util`, and excluded them from Vite pre-bundling in `vite.config.js` so the worker bundles cleanly (`dist/assets/worker-*.js`).
+  - Created `src/lib/videoCompress.js` (`compressVideoIfNeeded`):
+    - Any video file larger than **35 MB** is automatically downscaled to max `720p` and re-encoded to H.264/AAC `.mp4` targeting **<30 MB** via single-threaded `@ffmpeg/core` WebAssembly (no COOP/COEP headers required), with a native browser `captureStream` + `MediaRecorder` fallback.
+  - Integrated `compressVideoIfNeeded` into `supabaseIntegrations.Core.UploadPrivateFile` in `src/api/base44Client.js`, covering all video upload flows (`VideoRecorder.jsx`, `OpenJobs.jsx`, `EmployerDashboard.jsx`, `EmployerWebDashboard.jsx`, `EmployerOnboarding.jsx`).
+  - Added live compression progress bar (`Compressing video (XX MB → <35 MB)… XX%`) in `src/components/onboarding/VideoRecorder.jsx`, and capped live `MediaRecorder` recordings (`1.2 Mbps` video + `96 kbps` audio) in both `VideoRecorder.jsx` and `OpenJobs.jsx` so 60–90s recordings stay ~9–15 MB.
+* **Verification:** `npm run typecheck` and `npm run build` passed with 0 errors (`1,818 modules transformed`).
