@@ -1425,7 +1425,10 @@ const supabaseIntegrations = {
       let uid = sessionData?.session?.user?.id || null;
       if (!uid) {
         const { data: userData } = await supabase.auth.getUser().catch(() => ({ data: { user: null } }));
-        uid = userData?.user?.id || "public";
+        uid = userData?.user?.id || null;
+      }
+      if (!uid) {
+        throw new Error("Authentication required: please sign in at /login first before uploading files.");
       }
 
       const safeName = (uploadFile.name || (isVideo ? "video.mp4" : "resume.pdf")).replace(/[^a-zA-Z0-9._-]/g, "_");

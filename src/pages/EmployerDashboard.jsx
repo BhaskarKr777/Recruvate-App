@@ -50,6 +50,7 @@ export default function EmployerDashboard() {
   const [previewApp, setPreviewApp] = useState(null); // Active candidate application
   const [popupAnimationState, setPopupAnimationState] = useState("closed"); // 'closed' | 'opening' | 'open' | 'closing' | 'switching'
   const [postModalOpen, setPostModalOpen] = useState(false);
+  const [postModalError, setPostModalError] = useState("");
   const [messageModalApp, setMessageModalApp] = useState(null);
   const [messageText, setMessageText] = useState("");
   const [toast, setToast] = useState("");
@@ -230,6 +231,11 @@ export default function EmployerDashboard() {
     setTimeout(() => setToast(""), 3000);
   };
 
+  const openPostModal = () => {
+    setPostModalError("");
+    setPostModalOpen(true);
+  };
+
   const loadData = useCallback(async (silent = false) => {
     try {
       if (!silent) setLoading(true);
@@ -300,6 +306,7 @@ export default function EmployerDashboard() {
     if (!newTitle.trim() || publishingLockRef.current) return;
     publishingLockRef.current = true;
     setPublishingJob(true);
+    setPostModalError("");
 
     try {
       let uploadedVideoUrl = "https://commondatastorage.googleapis.com/gtv-videos-bucket/sample/ForBiggerBlazes.mp4";
@@ -329,11 +336,14 @@ export default function EmployerDashboard() {
 
       setVacancies((prev) => [created, ...prev.filter((item) => item.id !== created.id)]);
       setPostModalOpen(false);
+      setPostModalError("");
       setNewTitle("");
       setJobVideoFile(null);
       showToast("New vacancy published with 90s video!");
     } catch (err) {
-      showToast(err?.message || "Failed to publish vacancy");
+      const msg = err?.message || "Failed to publish vacancy";
+      setPostModalError(msg);
+      showToast(msg);
     } finally {
       publishingLockRef.current = false;
       setPublishingJob(false);
@@ -383,7 +393,7 @@ export default function EmployerDashboard() {
       <div className="mx-auto flex w-full max-w-md flex-1 flex-col">
         {/* Toast Alert */}
         {toast && (
-          <div className="fixed top-4 inset-x-5 z-50 flex items-center justify-center">
+          <div className="fixed top-4 inset-x-5 z-[100] flex items-center justify-center">
             <div className="flex items-center gap-2 rounded-2xl bg-foreground px-4 py-2.5 text-xs font-bold text-background shadow-2xl animate-in fade-in duration-150">
               <CheckCircle2 className="h-4 w-4 text-emerald-400 shrink-0" />
               <span>{toast}</span>
@@ -429,6 +439,18 @@ export default function EmployerDashboard() {
 
         {/* Main Content */}
         <main className="flex-1 px-4 pt-4 space-y-4">
+          {!loading && !currentUser && (
+            <div className="flex items-center justify-between gap-2 rounded-2xl border border-amber-500/30 bg-amber-500/10 px-3.5 py-2.5 text-[11px] text-amber-200">
+              <span>Preview mode: sign into your account first to upload videos &amp; publish vacancies.</span>
+              <Link
+                to="/login?returnTo=/employer/login"
+                className="shrink-0 rounded-lg bg-amber-400/20 px-2.5 py-1 font-bold text-amber-200 hover:bg-amber-400/30 transition"
+              >
+                Sign in →
+              </Link>
+            </div>
+          )}
+
           {/* Quick Metrics (2x2 Grid) */}
           <div className="grid grid-cols-2 gap-2.5">
             <div className="rounded-2xl border border-white/[0.06] bg-card p-3 shadow-xs">
@@ -655,7 +677,7 @@ export default function EmployerDashboard() {
                 </span>
                 <button
                   type="button"
-                  onClick={() => setPostModalOpen(true)}
+                  onClick={openPostModal}
                   className="text-xs font-bold text-primary flex items-center gap-1 hover:underline cursor-pointer"
                 >
                   <Plus className="h-3.5 w-3.5" />
@@ -768,7 +790,7 @@ export default function EmployerDashboard() {
 
             <button
               type="button"
-              onClick={() => setPostModalOpen(true)}
+              onClick={openPostModal}
               className="flex flex-col items-center gap-1 text-[10px] font-bold text-primary cursor-pointer press"
             >
               <div className="flex h-8 w-8 items-center justify-center rounded-full brand-gradient text-white shadow-md">
@@ -1172,6 +1194,20 @@ export default function EmployerDashboard() {
                     className="w-full rounded-xl border border-white/[0.08] bg-muted/40 p-2 text-xs text-foreground outline-none transition focus:border-primary/50"
                   />
                 </div>
+
+                {postModalError && (
+                  <div className="rounded-xl border border-rose-500/30 bg-rose-500/10 px-3 py-2 text-[11px] font-medium text-rose-300 space-y-1">
+                    <p>{postModalError}</p>
+                    {!currentUser && (
+                      <Link
+                        to="/login?returnTo=/employer/login"
+                        className="inline-block font-bold text-amber-300 underline hover:text-amber-200"
+                      >
+                        Sign in at /login first →
+                      </Link>
+                    )}
+                  </div>
+                )}
 
                 <div className="pt-2">
                   <button
