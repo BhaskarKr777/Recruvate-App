@@ -1,7 +1,6 @@
 import React from "react";
 
-const LOGO_URL =
-  "https://media.base44.com/images/public/6ae45ebdce8c66f2fb594817/5323a059f_Screenshot2026-08-15110308.png";
+const LOGO_URL = "/logo.svg";
 
 export default function BrandMark({ size = "md", light = false }) {
   const iconSize = size === "lg" ? "h-10 w-10" : size === "sm" ? "h-7 w-7" : "h-8 w-8";

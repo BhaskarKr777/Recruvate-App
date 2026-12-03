@@ -1,0 +1,61 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" fill="none">
+  <defs>
+    <linearGradient id="topGold" x1="175" y1="84" x2="416" y2="292" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#FFB100" />
+      <stop offset="38%" stop-color="#FFC226" />
+      <stop offset="76%" stop-color="#FFE69E" />
+      <stop offset="100%" stop-color="#F7BA36" />
+    </linearGradient>
+    <linearGradient id="topOrangeFold" x1="94" y1="264" x2="262" y2="146" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#FF6200" />
+      <stop offset="68%" stop-color="#FF7F00" />
+      <stop offset="100%" stop-color="#D94E00" />
+    </linearGradient>
+    <linearGradient id="midGold" x1="175" y1="232" x2="378" y2="376" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#FFE69D" />
+      <stop offset="28%" stop-color="#FFF0BF" />
+      <stop offset="64%" stop-color="#FFC01E" />
+      <stop offset="100%" stop-color="#FFA200" />
+    </linearGradient>
+    <linearGradient id="midOrangeFold" x1="126" y1="362" x2="246" y2="288" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#FF6500" />
+      <stop offset="65%" stop-color="#FF8300" />
+      <stop offset="100%" stop-color="#D84C00" />
+    </linearGradient>
+    <linearGradient id="dotGold" x1="214" y1="392" x2="298" y2="392" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#FF9C00" />
+      <stop offset="32%" stop-color="#FFBD14" />
+      <stop offset="50%" stop-color="#FFE484" />
+      <stop offset="72%" stop-color="#FFB405" />
+      <stop offset="100%" stop-color="#FFA000" />
+    </linearGradient>
+    <clipPath id="topClip">
+      <path d="M98 214 L228 100 C244 85 266 85 282 100 L414 226 L414 300 L269 162 C259 153 245 153 235 162 L98 286 Z" />
+    </clipPath>
+    <clipPath id="midClip">
+      <path d="M120 338 L228 242 C243 228 265 228 280 242 L384 342 L348 378 L266 298 C258 290 246 290 238 298 L156 378 Z" />
+    </clipPath>
+  </defs>
+
+  <!-- Crisp badge surface so logo pops on both light and dark headers/tabs -->
+  <rect width="512" height="512" rx="112" fill="#FFFFFF" />
+
+  <!-- Top large ribbon chevron -->
+  <g clip-path="url(#topClip)">
+    <path d="M98 214 L228 100 C244 85 266 85 282 100 L414 226 L414 300 L269 162 C259 153 245 153 235 162 L98 286 Z" fill="url(#topGold)" />
+    <!-- Orange front fold curving across left arm to peak shadow -->
+    <path d="M88 292 L88 212 C140 162 208 124 274 166 L264 184 L96 294 Z" fill="url(#topOrangeFold)" />
+    <path d="M98 214 C148 164 209 128 269 162" stroke="#9C2F00" stroke-opacity="0.34" stroke-width="5" stroke-linecap="round" />
+  </g>
+
+  <!-- Middle smaller ribbon chevron -->
+  <g clip-path="url(#midClip)">
+    <path d="M120 338 L228 242 C243 228 265 228 280 242 L384 342 L348 378 L266 298 C258 290 246 290 238 298 L156 378 Z" fill="url(#midGold)" />
+    <!-- Orange front fold on left wing -->
+    <path d="M114 384 L114 334 C156 294 208 264 264 298 L252 314 L154 384 Z" fill="url(#midOrangeFold)" />
+    <path d="M124 338 C164 298 210 270 258 296" stroke="#9C2F00" stroke-opacity="0.34" stroke-width="4.5" stroke-linecap="round" />
+  </g>
+
+  <!-- Bottom circular dot -->
+  <circle cx="254" cy="392" r="40" fill="url(#dotGold)" />
+</svg>

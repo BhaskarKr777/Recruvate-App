@@ -12,15 +12,15 @@
   "categories": ["business", "productivity"],
   "icons": [
     {
-      "src": "https://media.base44.com/images/public/6ae45ebdce8c66f2fb594817/5323a059f_Screenshot2026-08-15110308.png",
-      "sizes": "512x512",
-      "type": "image/png",
+      "src": "/logo.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
       "purpose": "any"
     },
     {
-      "src": "https://media.base44.com/images/public/6ae45ebdce8c66f2fb594817/5323a059f_Screenshot2026-08-15110308.png",
-      "sizes": "512x512",
-      "type": "image/png",
+      "src": "/logo.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
       "purpose": "maskable"
     }
   ]
