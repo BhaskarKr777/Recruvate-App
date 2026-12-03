@@ -4,7 +4,7 @@ import OnboardingShell from "@/components/onboarding/OnboardingShell";
 import { normalizeSocial } from "@/lib/match";
 import { SOCIAL_NETWORKS } from "@/lib/socials";
 
-export default function SocialsStep({ profile, onNext, onSkip }) {
+export default function SocialsStep({ profile, onNext, onSkip, onBack }) {
   const [values, setValues] = useState({
     linkedin: profile.linkedin || "",
     instagram: profile.instagram || "",
@@ -37,6 +37,7 @@ export default function SocialsStep({ profile, onNext, onSkip }) {
       title="Link your socials"
       script="Show the person behind the resume."
       subtitle="Add the profiles you're proud of. You can update these any time."
+      onBack={onBack}
     >
       <form onSubmit={handleSubmit} className="space-y-3">
         {SOCIAL_NETWORKS.map((network) => {

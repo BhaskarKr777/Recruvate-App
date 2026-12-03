@@ -1,6 +1,7 @@
 import React from "react";
 import { useNavigate, useOutletContext } from "react-router-dom";
 import DetailsStep from "@/components/onboarding/DetailsStep";
+import { base44 } from "@/api/base44Client";
 
 export default function Details() {
   const { profile, save } = useOutletContext();
@@ -11,6 +12,10 @@ export default function Details() {
     navigate("/onboarding/socials");
   };
 
-  return <DetailsStep profile={profile} onNext={handleNext} />;
+  const handleBack = () => {
+    base44.auth.logout("/login");
+  };
+
+  return <DetailsStep profile={profile} onNext={handleNext} onBack={handleBack} />;
 }
 

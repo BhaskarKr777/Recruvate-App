@@ -15,6 +15,7 @@ import {
   RotateCcw
 } from "lucide-react";
 import BrandMark from "@/components/brand/BrandMark";
+import BackButton from "@/components/ui/BackButton";
 import { base44 } from "@/api/base44Client";
 
 export default function EmployerLogin() {
@@ -131,6 +132,10 @@ export default function EmployerLogin() {
           {/* STEP 0: Credentials + Math Captcha */}
           {step === 0 && (
             <form onSubmit={handleCredentialsSubmit} className="space-y-4">
+              <BackButton
+                onClick={() => (window.history.length > 1 ? navigate(-1) : navigate("/landing"))}
+                className="mb-1"
+              />
               <div>
                 <h3 className="font-heading text-sm font-semibold text-foreground">HR & Recruiter Login</h3>
                 <p className="text-xs text-muted-foreground mt-0.5">
@@ -226,6 +231,13 @@ export default function EmployerLogin() {
           {/* STEP 1: 2FA OTP Verification */}
           {step === 1 && (
             <form onSubmit={handleOtpVerify} className="space-y-4">
+              <BackButton
+                onClick={() => {
+                  setStep(0);
+                  setError("");
+                }}
+                className="mb-1"
+              />
               <div>
                 <h3 className="font-heading text-sm font-semibold text-foreground flex items-center gap-1.5">
                   <ShieldCheck className="h-4 w-4 text-emerald-400" />
@@ -269,32 +281,20 @@ export default function EmployerLogin() {
                 />
               </div>
 
-              <div className="flex items-center gap-2 pt-1">
-                <button
-                  type="button"
-                  onClick={() => {
-                    setStep(0);
-                    setError("");
-                  }}
-                  className="h-9 px-3.5 rounded-md border border-border/40 bg-muted/20 text-xs font-medium text-foreground hover:bg-muted/40 transition-colors cursor-pointer"
-                >
-                  Back
-                </button>
-                <button
-                  type="submit"
-                  disabled={loading}
-                  className="flex-1 h-9 rounded-md bg-primary hover:bg-primary/90 text-xs font-medium text-primary-foreground shadow-xs transition-colors flex items-center justify-center gap-1.5 cursor-pointer disabled:opacity-50"
-                >
-                  {loading ? (
-                    <Loader2 className="h-3.5 w-3.5 animate-spin" />
-                  ) : (
-                    <>
-                      <span>Verify & Enter Dashboard</span>
-                      <ArrowRight className="h-3.5 w-3.5" />
-                    </>
-                  )}
-                </button>
-              </div>
+              <button
+                type="submit"
+                disabled={loading}
+                className="w-full h-9 rounded-md bg-primary hover:bg-primary/90 text-xs font-medium text-primary-foreground shadow-xs transition-colors flex items-center justify-center gap-1.5 cursor-pointer disabled:opacity-50"
+              >
+                {loading ? (
+                  <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                ) : (
+                  <>
+                    <span>Verify & Enter Dashboard</span>
+                    <ArrowRight className="h-3.5 w-3.5" />
+                  </>
+                )}
+              </button>
             </form>
           )}
 

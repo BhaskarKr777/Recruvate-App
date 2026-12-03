@@ -1,6 +1,9 @@
 import React from "react";
+import { useNavigate } from "react-router-dom";
+import BackButton from "@/components/ui/BackButton";
 
-export default function AuthLayout({ icon: Icon, title, subtitle, footer, children }) {
+export default function AuthLayout({ icon: Icon, title, subtitle, footer, backTo = "/login", children }) {
+  const navigate = useNavigate();
   return (
     <div className="min-h-screen flex items-center justify-center bg-background px-4">
       <div className="w-full max-w-md">
@@ -12,6 +15,10 @@ export default function AuthLayout({ icon: Icon, title, subtitle, footer, childr
           {subtitle && <p className="text-muted-foreground mt-2">{subtitle}</p>}
         </div>
         <div className="bg-card rounded-2xl shadow-sm border border-border p-8">
+          <BackButton
+            onClick={() => (window.history.length > 1 ? navigate(-1) : navigate(backTo))}
+            className="mb-4"
+          />
           {children}
         </div>
         {footer && (

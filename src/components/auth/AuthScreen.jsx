@@ -1,7 +1,8 @@
 import React, { useState } from "react";
-import { Link } from "react-router-dom";
+import { Link, useNavigate } from "react-router-dom";
 import { base44 } from "@/api/base44Client";
 import { ArrowRight, Eye, EyeOff, Loader2, Lock, Mail, Phone } from "lucide-react";
+import BackButton from "@/components/ui/BackButton";
 import AuthFrame from "@/components/auth/AuthFrame";
 import GoogleIcon from "@/components/GoogleIcon";
 import TextField from "@/components/auth/TextField";
@@ -13,6 +14,7 @@ import { getCandidateBasePath } from "@/lib/candidateSlug";
 const PHONE_KEY = "hru_signup_phone";
 
 export default function AuthScreen({ initialMode = "signup" }) {
+  const navigate = useNavigate();
   const [mode, setMode] = useState(initialMode);
   const [step, setStep] = useState("form");
   const [email, setEmail] = useState("");
@@ -108,8 +110,18 @@ export default function AuthScreen({ initialMode = "signup" }) {
     </button>
   );
 
+  const handleBack = () => {
+    if (window.history.length > 1) {
+      navigate(-1);
+    } else {
+      navigate("/landing");
+    }
+  };
+
   return (
     <AuthFrame>
+      <BackButton onClick={handleBack} className="mb-3" />
+
       <div className="mb-4 flex items-center justify-between rounded-xl bg-primary/5 border border-primary/20 px-3 py-2 text-xs">
         <span className="font-semibold text-foreground/70">Are you hiring?</span>
         <Link to="/employer/login" className="font-bold text-primary hover:underline flex items-center gap-1">

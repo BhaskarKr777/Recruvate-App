@@ -4,13 +4,13 @@ import {
   Building2, 
   Video, 
   ArrowRight, 
-  ArrowLeft, 
   CheckCircle2, 
   Loader2, 
   Upload, 
   RotateCcw
 } from "lucide-react";
 import BrandMark from "@/components/brand/BrandMark";
+import BackButton from "@/components/ui/BackButton";
 import { base44 } from "@/api/base44Client";
 
 export default function EmployerOnboarding() {
@@ -111,6 +111,7 @@ export default function EmployerOnboarding() {
       <div className="mx-auto w-full max-w-md my-4">
         {step === 1 && (
           <div className="rounded-3xl border border-border bg-card p-5 shadow-sm">
+            <BackButton onClick={() => navigate("/employer/login")} className="mb-3" />
             <div className="flex items-center gap-2 text-xs font-bold uppercase tracking-wider text-primary mb-2">
               <Building2 className="h-4 w-4" />
               <span>Step 1 · Organisation Onboarding</span>
@@ -263,13 +264,11 @@ export default function EmployerOnboarding() {
 
         {step === 2 && (
           <div className="rounded-3xl border border-border bg-card p-5 shadow-sm">
-            <button
+            <BackButton
               onClick={() => setStep(1)}
-              className="inline-flex items-center gap-1.5 text-xs font-semibold text-foreground/60 hover:text-foreground mb-4"
-            >
-              <ArrowLeft className="h-3.5 w-3.5" />
-              <span>Back to Company Details</span>
-            </button>
+              label="Back to Company Details"
+              className="mb-4"
+            />
 
             <div className="flex items-center gap-2 text-xs font-bold uppercase tracking-wider text-primary mb-2">
               <Video className="h-4 w-4" />

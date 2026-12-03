@@ -1,6 +1,6 @@
 import React from "react";
-import { ArrowLeft } from "lucide-react";
 import BrandMark from "@/components/brand/BrandMark";
+import BackButton from "@/components/ui/BackButton";
 
 export default function OnboardingShell({ step, title, script, subtitle, onBack, children }) {
   return (
@@ -28,15 +28,7 @@ export default function OnboardingShell({ step, title, script, subtitle, onBack,
         </div>
 
         <div className="mt-7 animate-rise">
-          {onBack && (
-            <button
-              type="button"
-              onClick={onBack}
-              className="mb-3 -ml-1 inline-flex items-center gap-1.5 text-sm font-medium text-foreground/50 press"
-            >
-              <ArrowLeft className="h-4 w-4" /> Back
-            </button>
-          )}
+          {onBack && <BackButton onClick={onBack} className="mb-3" />}
           <h1 className="font-heading text-[27px] font-black leading-[1.08] tracking-tight text-foreground">
             {title}
           </h1>

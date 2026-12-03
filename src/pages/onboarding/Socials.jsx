@@ -15,6 +15,10 @@ export default function Socials() {
     navigate("/onboarding/video");
   };
 
-  return <SocialsStep profile={profile} onNext={handleNext} onSkip={handleSkip} />;
+  const handleBack = () => {
+    navigate("/onboarding/details");
+  };
+
+  return <SocialsStep profile={profile} onNext={handleNext} onSkip={handleSkip} onBack={handleBack} />;
 }
 

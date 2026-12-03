@@ -4,7 +4,7 @@ import OnboardingShell from "@/components/onboarding/OnboardingShell";
 import TextField from "@/components/auth/TextField";
 import ResumeUpload from "@/components/onboarding/ResumeUpload";
 
-export default function DetailsStep({ profile, onNext }) {
+export default function DetailsStep({ profile, onNext, onBack }) {
   const [name, setName] = useState(profile.full_name || "");
   const [department, setDepartment] = useState(profile.department || "");
   const [location, setLocation] = useState(profile.location || "");
@@ -47,6 +47,7 @@ export default function DetailsStep({ profile, onNext }) {
       title="Fill your details"
       script="So we know who we're talking to."
       subtitle="This is what Recruvate and hiring teams see first."
+      onBack={onBack}
     >
       <form onSubmit={handleSubmit} className="space-y-3.5">
         <TextField

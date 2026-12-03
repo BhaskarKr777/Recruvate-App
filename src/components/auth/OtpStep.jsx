@@ -1,8 +1,9 @@
 import React, { useEffect, useState } from "react";
 import { base44 } from "@/api/base44Client";
 import { InputOTP, InputOTPGroup, InputOTPSlot } from "@/components/ui/input-otp";
-import { ArrowLeft, CheckCircle2, Loader2, ShieldCheck } from "lucide-react";
+import { CheckCircle2, Loader2, ShieldCheck } from "lucide-react";
 import AuthFrame from "@/components/auth/AuthFrame";
+import BackButton from "@/components/ui/BackButton";
 import { safeReturnTo } from "@/lib/authReturnTo";
 import { getCandidateBasePath } from "@/lib/candidateSlug";
 
@@ -107,13 +108,10 @@ export default function OtpStep({ email, phone = "", isSignup = false, onBack })
 
   return (
     <AuthFrame>
-      <button
-        type="button"
-        onClick={onBack}
-        className="mb-4 -ml-1 inline-flex items-center gap-1.5 text-sm font-medium text-foreground/50 press"
-      >
-        <ArrowLeft className="h-4 w-4" /> Back
-      </button>
+      <BackButton
+        onClick={() => (stage === "phone" ? setStage("email") : onBack())}
+        className="mb-4"
+      />
 
       <div className="mb-1 flex h-11 w-11 items-center justify-center rounded-2xl brand-gradient">
         <ShieldCheck className="h-5 w-5 text-white" />
